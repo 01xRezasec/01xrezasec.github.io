@@ -15,6 +15,74 @@ from webguard.scanner import (
 def addrinfo(address):
     return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, 0))]
 
+    @patch("webguard.scanner._PinnedHTTPConnection")
+    @patch(
+        "webguard.scanner._check_destination",
+        return_value=["192.0.2.10", "93.184.216.34"],
+    )
+    def test_retries_next_validated_ip_when_connection_fails(
+        self, _mock_check, mock_connection
+    ):
+        first = MagicMock()
+        first.connect.side_effect = ConnectionRefusedError("connection refused")
+        second = MagicMock()
+        response = MagicMock()
+        response.status = 200
+        response.getheaders.return_value = [("Content-Type", "text/plain")]
+        response.getheader.return_value = None
+        second.getresponse.return_value = response
+        mock_connection.side_effect = [first, second]
+
+        result = _request("http://example.test/", 4, False)
+
+        self.assertEqual(result[0], 200)
+        self.assertEqual(result[3], ["192.0.2.10", "93.184.216.34"])
+        first.connect.assert_called_once()
+        first.request.assert_not_called()
+        first.close.assert_called_once()
+        second.connect.assert_called_once()
+        second.request.assert_called_once()
+        second.close.assert_called_once()
+
+    @patch("webguard.scanner._PinnedHTTPConnection")
+    @patch(
+        "webguard.scanner._check_destination",
+        return_value=["192.0.2.10", "192.0.2.11"],
+    )
+    def test_reports_failure_when_all_validated_ips_are_unreachable(
+        self, _mock_check, mock_connection
+    ):
+        first = MagicMock()
+        first.connect.side_effect = OSError("first address unavailable")
+        second = MagicMock()
+        second.connect.side_effect = OSError("second address unavailable")
+        mock_connection.side_effect = [first, second]
+
+        with self.assertRaisesRegex(OSError, "Could not connect to any validated address"):
+            _request("http://example.test/", 4, False)
+
+        first.request.assert_not_called()
+        second.request.assert_not_called()
+        first.close.assert_called_once()
+        second.close.assert_called_once()
+
+    @patch("webguard.scanner._PinnedHTTPSConnection")
+    @patch("webguard.scanner._check_destination", return_value=["93.184.216.34"])
+    def test_does_not_retry_after_tls_certificate_verification_failure(
+        self, _mock_check, mock_connection
+    ):
+        connection = MagicMock()
+        connection.connect.side_effect = ssl.SSLCertVerificationError(
+            "certificate verify failed"
+        )
+        mock_connection.return_value = connection
+
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            _request("https://example.test/", 4, False)
+
+        connection.request.assert_not_called()
+        connection.close.assert_called_once()
+
 
 class URLValidationTests(unittest.TestCase):
     def test_accepts_http_and_https(self):
