@@ -244,6 +244,15 @@ class URLValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     _validate_timeouts(value, None)
 
+    def test_timeout_validation_rejects_oversized_integers(self):
+        oversized_integer = 10**1000
+        with self.subTest(parameter="timeout"):
+            with self.assertRaisesRegex(ValueError, "finite number greater than 0"):
+                _validate_timeouts(oversized_integer, None)
+        with self.subTest(parameter="total_timeout"):
+            with self.assertRaisesRegex(ValueError, "finite number greater than 0"):
+                _validate_timeouts(10, oversized_integer)
+
     def test_scan_rejects_boolean_redirect_limit_before_network_access(self):
         with self.assertRaisesRegex(ValueError, "must be an integer"):
             scan("https://example.test/", max_redirects=True)
