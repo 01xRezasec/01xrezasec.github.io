@@ -1,6 +1,7 @@
 import socket
 import ssl
 import unittest
+import urllib.request
 from unittest.mock import patch
 
 from webguard.scanner import _build_opener, _check_destination, _validate_url
@@ -60,11 +61,16 @@ class DestinationSafetyTests(unittest.TestCase):
 
 
 class OpenerSafetyTests(unittest.TestCase):
+    @patch.dict("os.environ", {"HTTP_PROXY": "http://127.0.0.1:8888",
+                               "HTTPS_PROXY": "http://127.0.0.1:8888",
+                               "ALL_PROXY": "http://127.0.0.1:8888"})
     def test_proxy_environment_is_not_used(self):
         opener = _build_opener(ssl.create_default_context())
         proxy_handlers = [
             handler for handler in opener.handlers
-            if isinstance(handler, __import__("urllib.request").request.ProxyHandler)
+            if isinstance(handler, urllib.request.ProxyHandler)
         ]
-        self.assertEqual(len(proxy_handlers), 1)
-        self.assertEqual(proxy_handlers[0].proxies, {})
+        self.assertTrue(
+            all(handler.proxies == {} for handler in proxy_handlers),
+            "The opener must not use proxies from the environment.",
+        )
