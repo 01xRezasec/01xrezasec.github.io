@@ -216,6 +216,30 @@ class HeaderChecksTests(unittest.TestCase):
         self.assertEqual(check["status"], "FAIL")
         self.assertIn("'unsafe-inline'", check["evidence"])
 
+    def test_csp_default_src_fallback_is_checked_for_inline_and_eval(self):
+        check = outcomes({
+            "Content-Security-Policy": "default-src 'self' 'unsafe-inline' 'unsafe-eval'"
+        })["header.csp"]
+        self.assertEqual(check["status"], "FAIL")
+        self.assertIn("'unsafe-inline'", check["evidence"])
+        self.assertIn("'unsafe-eval'", check["evidence"])
+
+    def test_specific_script_and_style_directives_override_default_src(self):
+        check = outcomes({
+            "Content-Security-Policy": (
+                "default-src 'self' 'unsafe-inline'; "
+                "script-src 'self'; style-src 'self'"
+            )
+        })["header.csp"]
+        self.assertEqual(check["status"], "PASS")
+
+    def test_wildcard_in_form_action_is_detected(self):
+        check = outcomes({
+            "Content-Security-Policy": "form-action *"
+        })["header.csp"]
+        self.assertEqual(check["status"], "FAIL")
+        self.assertIn("*", check["evidence"])
+
     def test_hsts_duplicate_max_age_is_rejected_in_either_order(self):
         for value in (
             "max-age=31536000; max-age=0",
