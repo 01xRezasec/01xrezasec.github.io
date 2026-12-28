@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,51 +10,59 @@
 <body>
 
 <header class="site-header">
-  <a class="logo" href="index.html">SCARY<span>NET</span></a>
-  <nav class="nav">
-    <a href="index.html">Home</a>
-    <a href="projects.html">Projects</a>
-    <a href="tools.html">Tools</a>
-    <a href="research.html">Research</a>
-    <a class="active" href="blog.html">Blog</a>
-    <a href="about.html">About</a>
-  </nav>
+  <div class="container nav-wrapper">
+    <a href="index.html" class="logo">Scary<span>Net</span></a>
+    <nav class="nav">
+      <a href="index.html">Home</a>
+      <a href="projects.html">Projects</a>
+      <a href="tools.html">Tools</a>
+      <a href="research.html">Research</a>
+      <a href="blog.html" class="active">Blog</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+  </div>
 </header>
 
 <main class="container">
   <section class="page-hero">
-    <span class="eyebrow">04 / FIELD NOTES</span>
-    <h1>Ideas into<br><span>knowledge.</span></h1>
-    <p>Technical articles, practical guides, security observations, and lessons learned through building.</p>
+    <p class="eyebrow">INSIGHTS & ARTICLES</p>
+    <h1>Blog</h1>
+    <p>Notes, tutorials and practical insights about cybersecurity and development.</p>
   </section>
 
   <section class="project-grid">
     <article class="project-card">
-      <span class="status">COMING SOON</span>
-      <h2>Understanding DNS</h2>
-      <p>A practical introduction to DNS records, name resolution, and common configuration issues.</p>
-      <span class="tag">Networking · Beginner</span>
+      <span class="tag">COMING SOON</span>
+      <h3>Understanding DNS</h3>
+      <p>A beginner-friendly introduction to DNS and how domain resolution works.</p>
     </article>
 
     <article class="project-card">
-      <span class="status">COMING SOON</span>
-      <h2>HTTP Security Headers Explained</h2>
-      <p>What security headers do, why they matter, and how to inspect them.</p>
-      <span class="tag">Web Security · Guide</span>
+      <span class="tag">COMING SOON</span>
+      <h3>HTTP Security Headers Explained</h3>
+      <p>Understanding important HTTP security headers and why they matter.</p>
     </article>
 
     <article class="project-card">
-      <span class="status">COMING SOON</span>
-      <h2>Learning Linux Through Security</h2>
-      <p>Practical notes on Linux permissions, processes, and system fundamentals.</p>
-      <span class="tag">Linux · Learning</span>
+      <span class="tag">COMING SOON</span>
+      <h3>Learning Linux Through Security</h3>
+      <p>Exploring Linux fundamentals through practical security concepts.</p>
     </article>
   </section>
 </main>
 
 <footer class="site-footer">
-  <p>© 2026 ScaryNet — Security through engineering.</p>
+  <div class="container">
+    <p>© 2026 ScaryNet. Built with curiosity and code.</p>
+    <p>
+      <a href="https://github.com/01xrezasec" target="_blank" rel="noopener noreferrer">GitHub</a>
+      ·
+      <a href="contact.html">Contact</a>
+    </p>
+  </div>
 </footer>
 
+<script src="assets/js/main.js"></script>
 </body>
 </html>
