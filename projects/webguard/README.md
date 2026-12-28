@@ -18,12 +18,12 @@ WebGuard performs a **passive assessment** of an explicitly supplied HTTP(S) URL
 
 Each completed assessment check has a stable identifier and an explicit outcome:
 
-- \`PASS\`: the defined, limited condition for that check was observed.
-- \`FAIL\`: the check detected a missing or weak signal; a severity and remediation recommendation are provided.
-- \`INFO\`: an informational observation was recorded and does not reduce the score.
-- \`NOT_APPLICABLE\`: the check does not apply to the final response context.
+- `PASS`: the defined, limited condition for that check was observed.
+- `FAIL`: the check detected a missing or weak signal; a severity and remediation recommendation are provided.
+- `INFO`: an informational observation was recorded and does not reduce the score.
+- `NOT_APPLICABLE`: the check does not apply to the final response context.
 
-The result is separated into \`passed_checks\`, \`findings\`, \`informational_observations\`, and \`not_applicable_checks\`. JSON contains all four groups. The terminal and HTML reports render the same groups.
+The result is separated into `passed_checks`, `findings`, `informational_observations`, and `not_applicable_checks`. JSON contains all four groups. The terminal and HTML reports render the same groups.
 
 Header coverage:
 
@@ -58,23 +58,25 @@ An HTTPS-to-HTTP redirect downgrade is recorded as a MEDIUM finding. WebGuard st
 
 WebGuard provides two independent limits:
 
-- \`--timeout\`: maximum socket-operation timeout, including TCP connection/TLS establishment and response-header reads (default: 10 seconds).
-- \`--total-timeout\`: overall monotonic time budget shared across address attempts and redirect hops (default: 30 seconds).
+- `--timeout`: maximum socket-operation timeout, including TCP connection/TLS establishment and response-header reads (default: 10 seconds; CLI range: greater than 0 and at most 60 seconds).
+- `--total-timeout`: overall monotonic time budget shared across address attempts and redirect hops (default: 30 seconds; CLI range: greater than 0 and at most 300 seconds).
+
+The CLI rejects non-finite values, zero, negative values, and values above these maximums. The Python scan API validates that timeout values are finite and positive; the CLI additionally enforces the upper bounds.
 
 Timeout failures are classified separately:
 
-- \`RequestTimeoutError\`: a socket operation exceeds its per-operation timeout while the overall scan budget remains.
-- \`ScanTimeoutError\`: the overall scan deadline expires. This takes precedence when both limits expire at effectively the same time.
+- `RequestTimeoutError`: a socket operation exceeds its per-operation timeout while the overall scan budget remains.
+- `ScanTimeoutError`: the overall scan deadline expires. This takes precedence when both limits expire at effectively the same time.
 
 Before an HTTP request is sent, a connection timeout may be followed by an attempt to another already-validated IP address. The same overall deadline applies to every attempt. Once the HTTP request is sent, WebGuard does not retry another address, avoiding duplicate or ambiguous request execution.
 
 Example:
 
-\`\`\`bash
+```bash
 python main.py https://example.com --timeout 5 --total-timeout 15
-\`\`\`
+```
 
-The overall deadline is checked before and after DNS resolution. Python's portable \`socket.getaddrinfo()\` API is a blocking system resolver call and does not expose a reliable per-call timeout; consequently, the deadline cannot forcibly interrupt a resolver that stalls. If DNS returns after the budget expires, WebGuard aborts before opening a network connection. This limitation is explicit rather than presenting the deadline as a hard wall-clock guarantee over the operating-system resolver.
+The overall deadline is checked before and after DNS resolution. Python's portable `socket.getaddrinfo()` API is a blocking system resolver call and does not expose a reliable per-call timeout; consequently, the deadline cannot forcibly interrupt a resolver that stalls. If DNS returns after the budget expires, WebGuard aborts before opening a network connection. This limitation is explicit rather than presenting the deadline as a hard wall-clock guarantee over the operating-system resolver.
 
 A completed scan includes elapsed time and configured budgets in JSON output and the terminal summary. The HTML report displays the HTTP status, transport, timing budgets, redirect chain, resolved addresses, passed checks, findings, informational observations, not-applicable checks, and heuristic score.
 
@@ -85,25 +87,35 @@ A completed scan includes elapsed time and configured budgets in JSON output and
 
 ## Run
 
-\`\`\`bash
+```bash
 python main.py --version
 python main.py https://example.com
 python main.py https://example.com --format json --output report.json
 python main.py https://example.com --format html --output report.html
 python main.py https://example.com --timeout 5 --total-timeout 15
-\`\`\`
+```
+
+CLI argument limits:
+
+| Option | Accepted range | Default |
+|---|---:|---:|
+| `--timeout` | Greater than 0 and at most 60 seconds | 10 seconds |
+| `--total-timeout` | Greater than 0 and at most 300 seconds | 30 seconds |
+| `--max-redirects` | 0 to 10 | 5 |
+
+All timeout values must be finite. Values outside these ranges are rejected by the CLI before a scan starts.
 
 Run tests:
 
-\`\`\`bash
+```bash
 python -m unittest discover -s tests -v
-\`\`\`
+```
 
 ## Authorized use and destination safety
 
 Only scan systems you own or have explicit permission to assess. By default, WebGuard blocks loopback, private, link-local, multicast, reserved, and unspecified IP destinations to reduce SSRF and accidental internal-network access. Redirect targets are checked too.
 
-For an isolated local lab that you control, use \`--allow-private\`. Never use that option for arbitrary URLs.
+For an isolated local lab that you control, use `--allow-private`. Never use that option for arbitrary URLs.
 
 ## Known scope limits
 
