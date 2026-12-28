@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from webguard.report import render_html
-from webguard.scanner import ScanTimeoutError, scan
+from webguard.scanner import RequestTimeoutError, ScanTimeoutError, scan
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -23,7 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--timeout",
         type=float,
         default=10.0,
-        help="Maximum duration of each network operation in seconds (default: 10)",
+        help="Maximum socket-operation timeout in seconds (default: 10)",
     )
     parser.add_argument(
         "--total-timeout",
@@ -79,7 +79,10 @@ def main() -> int:
             allow_private=args.allow_private,
         )
     except ScanTimeoutError as exc:
-        print(f"WebGuard timeout: {exc}", file=sys.stderr)
+        print(f"WebGuard total scan timeout: {exc}", file=sys.stderr)
+        return 2
+    except RequestTimeoutError as exc:
+        print(f"WebGuard request timeout: {exc}", file=sys.stderr)
         return 2
     except (ValueError, OSError) as exc:
         print(f"WebGuard error: {exc}", file=sys.stderr)
