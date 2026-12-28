@@ -1,13 +1,12 @@
-"""HTTP fetcher with redirect and destination safety checks."""
+"""HTTP fetcher with redirect and pinned-destination safety checks."""
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import socket
 import ssl
-import urllib.error
 import urllib.parse
-import urllib.request
 from typing import Any
 
 from .checks import assess_headers
@@ -24,7 +23,9 @@ def _validate_url(url: str) -> urllib.parse.SplitResult:
         raise ValueError("The URL must include a hostname.")
     if parsed.username or parsed.password:
         raise ValueError("URLs containing embedded credentials are not allowed.")
-    if parsed.port and not (1 <= parsed.port <= 65535):
+    # Accessing .port also validates malformed and out-of-range ports.
+    port = parsed.port
+    if port is not None and not (1 <= port <= 65535):
         raise ValueError("Invalid port.")
     return parsed
 
@@ -49,43 +50,92 @@ def _check_destination(hostname: str, allow_private: bool) -> list[str]:
     return addresses
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """Connect to a validated IP while retaining the original Host header."""
+
+    def __init__(self, hostname: str, port: int, address: str, timeout: float):
+        self._pinned_address = address
+        super().__init__(hostname, port=port, timeout=timeout)
+
+    def connect(self) -> None:
+        self.sock = socket.create_connection(
+            (self._pinned_address, self.port),
+            self.timeout,
+            self.source_address,
+        )
 
 
-def _build_opener(context: ssl.SSLContext) -> urllib.request.OpenerDirector:
-    # An explicit empty ProxyHandler prevents urllib from importing proxy
-    # settings from HTTP_PROXY / HTTPS_PROXY environment variables.
-    return urllib.request.build_opener(
-        urllib.request.ProxyHandler({}),
-        urllib.request.HTTPSHandler(context=context),
-        _NoRedirect(),
-    )
+class _PinnedHTTPSConnection(_PinnedHTTPConnection):
+    """Pinned TCP destination with TLS SNI and certificate checks for hostname."""
+
+    def __init__(
+        self,
+        hostname: str,
+        port: int,
+        address: str,
+        timeout: float,
+        context: ssl.SSLContext,
+    ):
+        self._context = context
+        super().__init__(hostname, port, address, timeout)
+
+    def connect(self) -> None:
+        raw_socket = socket.create_connection(
+            (self._pinned_address, self.port),
+            self.timeout,
+            self.source_address,
+        )
+        try:
+            self.sock = self._context.wrap_socket(
+                raw_socket,
+                server_hostname=self.host,
+            )
+        except Exception:
+            raw_socket.close()
+            raise
 
 
-def _request(url: str, timeout: float, allow_private: bool) -> tuple[int, dict[str, str], str | None]:
+def _request(
+    url: str, timeout: float, allow_private: bool
+) -> tuple[int, dict[str, str], str | None, list[str]]:
     parsed = _validate_url(url)
-    _check_destination(parsed.hostname or "", allow_private)
+    hostname = parsed.hostname or ""
+    addresses = _check_destination(hostname, allow_private)
+    address = addresses[0]
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
 
-    context = ssl.create_default_context()
-    opener = _build_opener(context)
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
-        method="GET",
+    # Keep the original hostname for the HTTP Host header and TLS verification,
+    # but connect the TCP socket only to the IP address validated above.
+    if parsed.scheme.lower() == "https":
+        connection = _PinnedHTTPSConnection(
+            hostname, port, address, timeout, ssl.create_default_context()
+        )
+    else:
+        connection = _PinnedHTTPConnection(hostname, port, address, timeout)
+
+    path = urllib.parse.quote(
+        parsed.path or "/",
+        safe="/%:@!$&'()*+,;=-._~",
     )
-    try:
-        response = opener.open(request, timeout=timeout)
-    except urllib.error.HTTPError as exc:
-        # HTTPError is also a response for status codes such as 404/500.
-        response = exc
+    if parsed.query:
+        path += "?" + urllib.parse.quote(
+            parsed.query,
+            safe="/?%:@!$&'()*+,;=-._~",
+        )
 
-    with response:
-        status = response.getcode()
-        headers = {key: value for key, value in response.headers.items()}
-        location = response.headers.get("Location")
-        return status, headers, location
+    try:
+        connection.request(
+            "GET",
+            path,
+            headers={"User-Agent": USER_AGENT, "Accept": "*/*", "Connection": "close"},
+        )
+        response = connection.getresponse()
+        status = response.status
+        headers = {key: value for key, value in response.getheaders()}
+        location = response.getheader("Location")
+        return status, headers, location, addresses
+    finally:
+        connection.close()
 
 
 def scan(
@@ -98,6 +148,7 @@ def scan(
     current = url
     redirects: list[dict[str, Any]] = []
     visited: set[str] = set()
+    resolved_addresses: list[str] = []
 
     for hop in range(max_redirects + 1):
         parsed = _validate_url(current)
@@ -106,7 +157,9 @@ def scan(
             raise ValueError("Redirect loop detected.")
         visited.add(canonical)
 
-        status, headers, location = _request(current, timeout, allow_private)
+        status, headers, location, resolved_addresses = _request(
+            current, timeout, allow_private
+        )
         if status in {301, 302, 303, 307, 308} and location:
             if hop >= max_redirects:
                 raise ValueError("Maximum redirect count reached.")
@@ -133,7 +186,7 @@ def scan(
         "status_code": status,
         "https": final_parsed.scheme.lower() == "https",
         "redirects": redirects,
-        "resolved_addresses": _check_destination(final_parsed.hostname or "", allow_private),
+        "resolved_addresses": resolved_addresses,
         "findings": findings,
         "score": score,
         "summary": f"WebGuard assessment: {score}/100 | HTTP {status} | {'HTTPS' if final_parsed.scheme == 'https' else 'HTTP'} | {len(findings)} observations",
