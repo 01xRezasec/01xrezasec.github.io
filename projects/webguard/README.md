@@ -46,7 +46,9 @@ python main.py https://example.com --timeout 5 --total-timeout 15
 
 The overall deadline is checked before and after DNS resolution. Python's portable `socket.getaddrinfo()` API is a blocking system resolver call and does not expose a reliable per-call timeout; consequently, the deadline cannot forcibly interrupt a resolver that stalls. If DNS returns after the budget expires, WebGuard aborts before opening a network connection. This limitation is explicit rather than presenting the deadline as a hard wall-clock guarantee over the operating-system resolver.
 
-A completed scan includes elapsed time and configured budgets in JSON output and the terminal summary.
+A completed scan includes elapsed time and configured budgets in JSON output and the terminal summary. The HTML report displays the HTTP status, transport, timing budgets, redirect chain, resolved addresses, findings, and the heuristic score.
+
+The score starts at 100 and subtracts 15 for each HIGH finding, 8 for each MEDIUM finding, and 3 for each LOW finding; INFO findings do not reduce it. The result is floored at zero. This is a simple prioritization heuristic, not a probability, compliance rating, or guarantee of security.
 
 ## Requirements
 
