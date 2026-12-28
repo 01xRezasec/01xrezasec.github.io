@@ -3,36 +3,84 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 
-def _has_valid_frame_ancestors(csp: str) -> bool:
-    """Return whether CSP contains a non-empty frame-ancestors directive.
+HeaderInput = Mapping[str, str] | Sequence[tuple[str, str]]
 
-    This deliberately checks directive structure and presence, not whether the
-    supplied source expressions are appropriate for the application's threat
-    model or actually block every unwanted ancestor.
+_SOURCE_LIST_DIRECTIVES = {
+    "child-src", "connect-src", "default-src", "font-src", "frame-src",
+    "img-src", "manifest-src", "media-src", "object-src", "prefetch-src",
+    "script-src", "script-src-elem", "script-src-attr", "style-src",
+    "style-src-elem", "style-src-attr", "worker-src",
+}
+_INLINE_KEYWORD_DIRECTIVES = {
+    "script-src", "script-src-elem", "script-src-attr",
+    "style-src", "style-src-elem", "style-src-attr",
+}
+
+
+def _normalize_headers(headers: HeaderInput) -> dict[str, list[str]]:
+    """Preserve repeated field lines instead of silently overwriting them."""
+    entries = headers.items() if isinstance(headers, Mapping) else headers
+    normalized: dict[str, list[str]] = {}
+    for name, value in entries:
+        normalized.setdefault(str(name).lower(), []).append(str(value).strip())
+    return normalized
+
+
+def _parse_csp_policy(policy: str) -> dict[str, list[str]]:
+    """Parse directive names and token lists; first duplicate directive wins.
+
+    This is intentionally a focused structural parser, not a complete CSP
+    grammar or source-expression validator.
     """
-    for raw_directive in csp.split(";"):
+    directives: dict[str, list[str]] = {}
+    for raw_directive in policy.split(";"):
         parts = raw_directive.strip().split()
-        if not parts or parts[0].lower() != "frame-ancestors":
+        if not parts:
             continue
-        # CSP processing uses the first occurrence of a directive name.
-        return len(parts) > 1
+        name = parts[0].lower()
+        if name not in directives:
+            directives[name] = parts[1:]
+    return directives
+
+
+def _has_valid_frame_ancestors(policies: Sequence[str]) -> bool:
+    """Return whether any enforcing policy has a non-empty frame-ancestors."""
+    for policy in policies:
+        directives = _parse_csp_policy(policy)
+        if directives.get("frame-ancestors"):
+            return True
     return False
 
 
-def _has_valid_x_frame_options(value: str) -> bool:
-    """Recognize the interoperable X-Frame-Options values.
+def _csp_weak_tokens(policies: Sequence[str]) -> list[str]:
+    """Find exact risky source-list keywords in relevant CSP directives."""
+    found: set[str] = set()
+    for policy in policies:
+        for directive, sources in _parse_csp_policy(policy).items():
+            if directive not in _SOURCE_LIST_DIRECTIVES:
+                continue
+            lowered = {source.lower() for source in sources}
+            if "*" in lowered:
+                found.add("*")
+            if directive in _INLINE_KEYWORD_DIRECTIVES and "'unsafe-inline'" in lowered:
+                found.add("'unsafe-inline'")
+            if directive == "script-src" and "'unsafe-eval'" in lowered:
+                found.add("'unsafe-eval'")
+    return [token for token in ("'unsafe-inline'", "'unsafe-eval'", "*") if token in found]
 
-    ALLOW-FROM is intentionally not accepted: it is obsolete and not
-    interoperably supported by modern browsers.
-    """
-    return value.strip().upper() in {"DENY", "SAMEORIGIN"}
+
+def _has_valid_x_frame_options(values: Sequence[str]) -> bool:
+    """Accept exactly one interoperable X-Frame-Options field value."""
+    if len(values) != 1:
+        return False
+    return values[0].strip().upper() in {"DENY", "SAMEORIGIN"}
 
 
-def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str, str]]:
-    normalized = {str(k).lower(): str(v).strip() for k, v in headers.items()}
+def assess_headers(headers: HeaderInput, is_https: bool) -> list[dict[str, str]]:
+    normalized = _normalize_headers(headers)
     findings: list[dict[str, str]] = []
 
     def add(name: str, severity: str, details: str, recommendation: str) -> None:
@@ -43,28 +91,30 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
             "recommendation": recommendation,
         })
 
-    csp = normalized.get("content-security-policy", "")
-    if not csp:
+    csp_policies = normalized.get("content-security-policy", [])
+    if not csp_policies:
         add("Content-Security-Policy", "HIGH",
             "No enforcing CSP header was observed.",
             "Define a restrictive policy based on the site's actual resources; avoid unsafe-inline and unsafe-eval where possible.")
     else:
-        weak_tokens = [
-            token for token in ("'unsafe-inline'", "'unsafe-eval'", "*")
-            if token in csp.lower()
-        ]
+        weak_tokens = _csp_weak_tokens(csp_policies)
         if weak_tokens:
             add("Content-Security-Policy", "MEDIUM",
-                "CSP contains potentially broad/unsafe token(s): " + ", ".join(weak_tokens) + ".",
-                "Review every directive against application behavior; consider nonces or hashes and a report-only rollout.")
+                "CSP contains potentially broad/unsafe source-list keyword(s): " + ", ".join(weak_tokens) + ".",
+                "Review each enforcing policy and directive against application behavior; consider nonces or hashes and a report-only rollout.")
 
     if is_https:
-        hsts = normalized.get("strict-transport-security")
-        if not hsts:
+        hsts_values = normalized.get("strict-transport-security", [])
+        if not hsts_values:
             add("Strict-Transport-Security", "MEDIUM",
                 "HTTPS response did not include HSTS.",
                 "After confirming HTTPS works across the domain, consider max-age and carefully evaluate includeSubDomains.")
+        elif len(hsts_values) != 1:
+            add("Strict-Transport-Security", "MEDIUM",
+                "Multiple HSTS field values were observed; the effective policy may be ambiguous or invalid.",
+                "Send one well-formed Strict-Transport-Security field with a positive max-age.")
         else:
+            hsts = hsts_values[0]
             max_age = re.search(r"(?:^|;)\s*max-age\s*=\s*(\d+)\s*(?:;|$)", hsts, re.IGNORECASE)
             if not max_age or int(max_age.group(1)) == 0:
                 add("Strict-Transport-Security", "MEDIUM",
@@ -76,20 +126,22 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
             "HSTS was sent over HTTP and will be ignored by browsers.",
             "Serve HSTS on HTTPS responses.")
 
-    if normalized.get("x-content-type-options", "").lower() != "nosniff":
+    content_type_options = normalized.get("x-content-type-options", [])
+    if len(content_type_options) != 1 or content_type_options[0].lower() != "nosniff":
         add("X-Content-Type-Options", "MEDIUM",
-            "The response did not set X-Content-Type-Options: nosniff.",
+            "The response did not set exactly one X-Content-Type-Options: nosniff value.",
             "Set X-Content-Type-Options: nosniff and use correct Content-Type values.")
 
-    x_frame_options = normalized.get("x-frame-options", "")
-    has_xfo = _has_valid_x_frame_options(x_frame_options)
-    has_frame_ancestors = _has_valid_frame_ancestors(csp)
+    xfo_values = normalized.get("x-frame-options", [])
+    has_xfo = _has_valid_x_frame_options(xfo_values)
+    has_frame_ancestors = _has_valid_frame_ancestors(csp_policies)
     if not has_xfo and not has_frame_ancestors:
         add("Clickjacking protection", "MEDIUM",
-            "No valid X-Frame-Options value or non-empty CSP frame-ancestors directive was observed.",
+            "No valid single X-Frame-Options value or non-empty CSP frame-ancestors directive was observed.",
             "Use CSP frame-ancestors with an explicit, application-appropriate ancestor policy; retain X-Frame-Options: DENY or SAMEORIGIN for legacy browser support.")
 
-    referrer = normalized.get("referrer-policy", "").lower()
+    referrer_values = normalized.get("referrer-policy", [])
+    referrer = referrer_values[-1].lower() if referrer_values else ""
     if not referrer:
         add("Referrer-Policy", "LOW",
             "No Referrer-Policy header was observed.",
@@ -105,9 +157,11 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
             "Consider explicitly disabling browser features the application does not need.")
 
     for header in ("server", "x-powered-by"):
-        if normalized.get(header):
+        values = normalized.get(header, [])
+        if values:
+            disclosed = ", ".join(values)
             add(f"Information disclosure: {header}", "LOW",
-                f"The response discloses {header}: {normalized[header][:160]}",
+                f"The response discloses {header}: {disclosed[:160]}",
                 "Consider minimizing version/product details in response headers.")
 
     if not findings:
