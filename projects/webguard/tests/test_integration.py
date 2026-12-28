@@ -20,6 +20,20 @@ class HTTPTestHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
+        if self.path == "/fragment-loop":
+            self.send_response(302)
+            self.send_header("Location", "/fragment-loop#next")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
+        if self.path == "/downgrade":
+            self.send_response(302)
+            self.send_header("Location", self.http_redirect_target)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
         if self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", "/secure")
@@ -75,6 +89,7 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
+        HTTPTestHandler.http_redirect_target = f"{cls.base_url}/secure"
 
         cls.openssl = shutil.which("openssl")
         cls.https_server = None
@@ -169,6 +184,10 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Redirect loop detected"):
             scan(f"{self.base_url}/loop", allow_private=True)
 
+    def test_redirect_loop_detection_ignores_url_fragments(self):
+        with self.assertRaisesRegex(ValueError, "Redirect loop detected"):
+            scan(f"{self.base_url}/fragment-loop", allow_private=True)
+
     def test_enforces_maximum_redirect_count(self):
         with self.assertRaisesRegex(ValueError, "Maximum redirect count reached"):
             scan(
@@ -235,6 +254,21 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         finding_names = {item["name"] for item in result["findings"]}
         self.assertNotIn("Content-Security-Policy", finding_names)
         self.assertNotIn("X-Content-Type-Options", finding_names)
+
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required for TLS integration tests")
+    def test_detects_https_to_http_redirect_downgrade(self):
+        trusted_context = ssl.create_default_context(cafile=str(self.cert_path))
+        with patch("webguard.scanner.ssl.create_default_context",
+                   return_value=trusted_context):
+            result = scan(f"{self.https_url}/downgrade", allow_private=True)
+
+        downgrade = [
+            item for item in result["findings"]
+            if item["id"] == "transport.https_downgrade"
+        ]
+        self.assertEqual(len(downgrade), 1)
+        self.assertEqual(downgrade[0]["severity"], "MEDIUM")
+        self.assertFalse(result["https"])
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required for TLS integration tests")
     def test_rejects_untrusted_test_certificate(self):
