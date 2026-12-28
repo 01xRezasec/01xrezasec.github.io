@@ -97,6 +97,32 @@ class ConnectionFallbackTests(unittest.TestCase):
         "webguard.scanner._check_destination",
         return_value=["192.0.2.10", "192.0.2.11"],
     )
+    def test_timeout_diagnostic_is_accurate_when_attempts_have_mixed_failures(
+        self, _mock_check, mock_connection
+    ):
+        first = MagicMock()
+        first.connect.side_effect = TimeoutError("first address timed out")
+        second = MagicMock()
+        second.connect.side_effect = ConnectionRefusedError("second address refused")
+        mock_connection.side_effect = [first, second]
+
+        with self.assertRaisesRegex(
+            RequestTimeoutError, "At least one validated address exceeded"
+        ) as raised:
+            _request("http://example.test/", 0.01, False)
+
+        self.assertIn("first address timed out", str(raised.exception))
+        self.assertIn("second address refused", str(raised.exception))
+        first.request.assert_not_called()
+        second.request.assert_not_called()
+        first.close.assert_called_once()
+        second.close.assert_called_once()
+
+    @patch("webguard.scanner._PinnedHTTPConnection")
+    @patch(
+        "webguard.scanner._check_destination",
+        return_value=["192.0.2.10", "192.0.2.11"],
+    )
     def test_reports_failure_when_all_validated_ips_are_unreachable(
         self, _mock_check, mock_connection
     ):
