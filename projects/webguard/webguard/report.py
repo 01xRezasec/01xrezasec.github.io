@@ -28,7 +28,7 @@ def _required_number(data: Mapping[str, Any], key: str) -> float:
         raise ValueError(f"Report field '{key}' must be a number.")
     if not math.isfinite(value):
         raise ValueError(f"Report field '{key}' must be finite.")
-    return value
+    return float(value)
 
 
 def render_html(result: dict[str, Any]) -> str:
@@ -37,7 +37,7 @@ def render_html(result: dict[str, Any]) -> str:
         raise ValueError("Report data must be a mapping.")
 
     score = _required_number(result, "score")
-    if not score.is_integer() if isinstance(score, float) else False:
+    if not score.is_integer():
         raise ValueError("Report score must be an integer.")
     if not 0 <= score <= 100:
         raise ValueError("Report score must be between 0 and 100.")
