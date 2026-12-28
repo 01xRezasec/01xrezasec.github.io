@@ -197,6 +197,13 @@ class HeaderChecksTests(unittest.TestCase):
                     "FAIL",
                 )
 
+    def test_reporting_only_csp_does_not_count_as_an_enforcing_policy(self):
+        for value in ("report-uri /csp-report", "report-to csp-endpoint"):
+            with self.subTest(value=value):
+                check = outcomes({"Content-Security-Policy": value})["header.csp"]
+                self.assertEqual(check["status"], "FAIL")
+                self.assertIn("no non-empty enforcing directive", check["evidence"])
+
     def test_unsafe_inline_is_ignored_when_script_nonce_or_hash_is_present(self):
         policies = (
             "script-src 'self' 'unsafe-inline' 'nonce-r4nd0m'",
