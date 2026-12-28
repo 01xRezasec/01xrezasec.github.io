@@ -15,6 +15,8 @@ from webguard.scanner import (
 def addrinfo(address):
     return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, 0))]
 
+
+class ConnectionFallbackTests(unittest.TestCase):
     @patch("webguard.scanner._PinnedHTTPConnection")
     @patch(
         "webguard.scanner._check_destination",
@@ -58,7 +60,9 @@ def addrinfo(address):
         second.connect.side_effect = OSError("second address unavailable")
         mock_connection.side_effect = [first, second]
 
-        with self.assertRaisesRegex(OSError, "Could not connect to any validated address"):
+        with self.assertRaisesRegex(
+            OSError, "Could not connect to any validated address"
+        ):
             _request("http://example.test/", 4, False)
 
         first.request.assert_not_called()
@@ -113,7 +117,10 @@ class DestinationSafetyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-public address"):
             _check_destination("internal.example", allow_private=False)
 
-    @patch("webguard.scanner.socket.getaddrinfo", return_value=addrinfo("93.184.216.34"))
+    @patch(
+        "webguard.scanner.socket.getaddrinfo",
+        return_value=addrinfo("93.184.216.34"),
+    )
     def test_allows_public_ipv4(self, _mock_dns):
         self.assertEqual(
             _check_destination("example.com", allow_private=False),
