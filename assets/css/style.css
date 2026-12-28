@@ -448,3 +448,51 @@ h1 span,
 .contact-section textarea::placeholder {
   color: #656b76;
 }
+
+
+/* Header Navigation Fix */
+.site-header {
+  width: 100%;
+}
+
+.nav-wrapper {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 24px;
+}
+
+.logo {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 18px;
+  white-space: nowrap;
+}
+
+.nav a {
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .nav-wrapper {
+    flex-wrap: wrap;
+  }
+
+  .nav {
+    width: 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-bottom: 10px;
+  }
+}
