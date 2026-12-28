@@ -50,6 +50,8 @@ class HTTPTestHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
         self.send_header("Content-Security-Policy", "default-src 'self'")
+        if self.path == "/duplicate-csp":
+            self.send_header("Content-Security-Policy", "script-src 'self' 'unsafe-eval'; frame-ancestors 'none'")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -132,6 +134,16 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         self.assertNotIn("X-Content-Type-Options", finding_names)
         self.assertNotIn("Clickjacking protection", finding_names)
         self.assertNotIn("Referrer-Policy", finding_names)
+
+    def test_preserves_and_analyzes_repeated_csp_response_headers(self):
+        result = scan(f"{self.base_url}/duplicate-csp", allow_private=True)
+        csp = next(
+            item for item in result["findings"]
+            if item["name"] == "Content-Security-Policy"
+        )
+        self.assertIn("'unsafe-eval'", csp["details"])
+        names = {item["name"] for item in result["findings"]}
+        self.assertNotIn("Clickjacking protection", names)
 
     def test_follows_redirect_and_scans_final_response(self):
         result = scan(f"{self.base_url}/redirect", allow_private=True)
