@@ -268,6 +268,14 @@ class HeaderChecksTests(unittest.TestCase):
         })["header.hsts"]
         self.assertEqual(check["status"], "PASS")
 
+    def test_hsts_valid_flags_are_accepted_once(self):
+        check = outcomes({
+            "Strict-Transport-Security": (
+                "max-age=31536000; includeSubDomains; preload"
+            )
+        })["header.hsts"]
+        self.assertEqual(check["status"], "PASS")
+
 
 class HTMLReportTests(unittest.TestCase):
     def test_html_report_renders_all_result_groups(self):
