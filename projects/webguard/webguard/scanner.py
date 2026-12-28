@@ -213,8 +213,8 @@ def _request(
     _remaining_timeout(timeout, deadline)
     if connection_timeouts:
         raise RequestTimeoutError(
-            f"Connection attempts exceeded the {timeout:g}-second per-operation timeout "
-            f"for all remaining validated addresses. {'; '.join(connection_errors)}"
+            f"At least one validated address exceeded the {timeout:g}-second "
+            f"connection timeout. Attempts: {'; '.join(connection_errors)}"
         ) from connection_timeouts[-1]
     details = "; ".join(connection_errors)
     raise OSError(
