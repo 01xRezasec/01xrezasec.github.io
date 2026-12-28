@@ -1,7 +1,7 @@
 import socket
 import ssl
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from webguard.scanner import (
     RequestTimeoutError,
@@ -92,6 +92,28 @@ class ConnectionFallbackTests(unittest.TestCase):
             _request("http://example.test/", 0.01, False)
 
         connection.request.assert_not_called()
+        connection.close.assert_called_once()
+
+    @patch("webguard.scanner._remaining_timeout", side_effect=[4, 4, 4, 1.25, 0.75])
+    @patch("webguard.scanner._PinnedHTTPConnection")
+    @patch("webguard.scanner._check_destination", return_value=["93.184.216.34"])
+    def test_refreshes_live_socket_timeout_after_connect_and_before_response(
+        self, _mock_check, mock_connection, _mock_remaining
+    ):
+        connection = MagicMock()
+        response = MagicMock()
+        response.status = 200
+        response.getheaders.return_value = [("Content-Type", "text/plain")]
+        connection.getresponse.return_value = response
+        mock_connection.return_value = connection
+
+        result = _request(
+            "http://example.test/", 4, False, deadline=123.0
+        )
+
+        self.assertEqual(result[0], 200)
+        connection.sock.settimeout.assert_has_calls([call(1.25), call(0.75)])
+        self.assertEqual(connection.sock.settimeout.call_count, 2)
         connection.close.assert_called_once()
 
     @patch("webguard.scanner._PinnedHTTPConnection")
@@ -308,3 +330,7 @@ class PinnedConnectionTests(unittest.TestCase):
         self.assertEqual(result[0], 200)
         self.assertEqual(result[3], ["93.184.216.34"])
         fake.close.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
