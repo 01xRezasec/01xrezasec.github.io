@@ -7,12 +7,13 @@ import ssl
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from webguard.scanner import scan
+from webguard.scanner import ScanTimeoutError, scan
 
 
 class HTTPTestHandler(BaseHTTPRequestHandler):
@@ -32,6 +33,10 @@ class HTTPTestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+
+        if self.path.startswith("/delay/"):
+            delay = float(self.path.rsplit("/", 1)[1])
+            time.sleep(delay)
 
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
@@ -108,6 +113,7 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         self.assertEqual(result["status_code"], 200)
         self.assertFalse(result["https"])
         self.assertEqual(result["redirects"], [])
+        self.assertEqual(result["timing"]["request_timeout_seconds"], 10.0)
         finding_names = {item["name"] for item in result["findings"]}
         self.assertNotIn("Content-Security-Policy", finding_names)
         self.assertNotIn("X-Content-Type-Options", finding_names)
@@ -137,6 +143,36 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
     def test_blocks_loopback_without_explicit_lab_override(self):
         with self.assertRaisesRegex(ValueError, "non-public address"):
             scan(f"{self.base_url}/secure")
+
+    def test_total_deadline_covers_multiple_redirect_hops(self):
+        with self.assertRaises(ScanTimeoutError):
+            scan(
+                f"{self.base_url}/delay/0.20",
+                timeout=1.0,
+                total_timeout=0.10,
+                allow_private=True,
+            )
+
+    def test_total_deadline_is_shared_across_redirects(self):
+        # Each response is individually faster than the per-operation timeout,
+        # but the combined chain exceeds the overall budget.
+        with self.assertRaises(ScanTimeoutError):
+            scan(
+                f"{self.base_url}/delay/0.08",
+                timeout=0.5,
+                total_timeout=0.12,
+                allow_private=True,
+            )
+
+    def test_total_timeout_must_be_positive_and_finite(self):
+        for value in (0, -1, float("inf"), float("nan")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    scan(
+                        f"{self.base_url}/secure",
+                        total_timeout=value,
+                        allow_private=True,
+                    )
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required for TLS integration tests")
     def test_real_https_request_accepts_trusted_test_certificate(self):
