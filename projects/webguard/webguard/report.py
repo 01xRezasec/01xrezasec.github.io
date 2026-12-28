@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 import html
+import ipaddress
 import math
+import urllib.parse
 from collections.abc import Mapping
 from typing import Any
+
+_REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+_FINDING_SEVERITIES = {"HIGH", "MEDIUM", "LOW"}
+_INFORMATIONAL_SEVERITIES = {"INFO"}
 
 
 def _required_text(data: Mapping[str, Any], key: str) -> str:
@@ -29,6 +35,55 @@ def _required_number(data: Mapping[str, Any], key: str) -> float:
     if not math.isfinite(value):
         raise ValueError(f"Report field '{key}' must be finite.")
     return float(value)
+
+
+def _validate_absolute_http_url(value: str, field: str) -> None:
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        hostname = parsed.hostname
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Report field '{field}' is not a valid URL.") from exc
+    if parsed.scheme.lower() not in {"http", "https"} or not hostname:
+        raise ValueError(f"Report field '{field}' must be an absolute HTTP(S) URL.")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError(f"Report field '{field}' must not contain credentials.")
+
+
+def _validate_check_group(
+    items: list,
+    section: str,
+    *,
+    allowed_severities: set[str] | None = None,
+    recommendation_required: bool = False,
+) -> None:
+    seen_ids: set[str] = set()
+    for index, item in enumerate(items):
+        if not isinstance(item, Mapping):
+            raise ValueError(f"{section} item at index {index} must be a mapping.")
+        for key in ("id", "name", "details"):
+            value = item.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"{section} field '{key}' at index {index} must be a non-empty string."
+                )
+        check_id = item["id"]
+        if check_id in seen_ids:
+            raise ValueError(f"{section} contains duplicate check id '{check_id}'.")
+        seen_ids.add(check_id)
+
+        if allowed_severities is not None:
+            severity = item.get("severity")
+            if not isinstance(severity, str) or severity not in allowed_severities:
+                raise ValueError(
+                    f"{section} severity at index {index} is not valid."
+                )
+        if recommendation_required:
+            recommendation = item.get("recommendation")
+            if not isinstance(recommendation, str) or not recommendation.strip():
+                raise ValueError(
+                    f"{section} recommendation at index {index} must be a non-empty string."
+                )
 
 
 def _render_rows(
@@ -69,14 +124,18 @@ def render_html(result: dict[str, Any]) -> str:
     if not isinstance(result, Mapping):
         raise ValueError("Report data must be a mapping.")
 
-    score = _required_number(result, "score")
-    if not score.is_integer():
+    score_value = result.get("score")
+    if isinstance(score_value, bool) or not isinstance(score_value, int):
         raise ValueError("Report score must be an integer.")
+    score = score_value
     if not 0 <= score <= 100:
         raise ValueError("Report score must be between 0 and 100.")
 
-    status = _required_number(result, "status_code")
-    if not status.is_integer() or not 100 <= status <= 599:
+    status_value = result.get("status_code")
+    if isinstance(status_value, bool) or not isinstance(status_value, int):
+        raise ValueError("Report status_code must be an HTTP status integer.")
+    status = status_value
+    if not 100 <= status <= 599:
         raise ValueError("Report status_code must be an HTTP status integer.")
 
     timing = result.get("timing")
@@ -98,6 +157,19 @@ def render_html(result: dict[str, Any]) -> str:
     observations = _required_list(result, "informational_observations")
     not_applicable = _required_list(result, "not_applicable_checks")
 
+    _validate_check_group(passed_checks, "Passed checks")
+    _validate_check_group(
+        findings, "Findings",
+        allowed_severities=_FINDING_SEVERITIES,
+        recommendation_required=True,
+    )
+    _validate_check_group(
+        observations, "Informational observations",
+        allowed_severities=_INFORMATIONAL_SEVERITIES,
+        recommendation_required=True,
+    )
+    _validate_check_group(not_applicable, "Not-applicable checks")
+
     passed_rows = _render_rows(passed_checks, "Passed checks", ("name", "details"))
     finding_rows = _render_rows(
         findings, "Findings", ("severity", "name", "details", "recommendation")
@@ -116,11 +188,19 @@ def render_html(result: dict[str, Any]) -> str:
         if not isinstance(item, Mapping):
             raise ValueError(f"Redirect at index {index} must be a mapping.")
         redirect_status = item.get("status")
-        if isinstance(redirect_status, bool) or not isinstance(redirect_status, int):
-            raise ValueError(f"Redirect status at index {index} must be an integer.")
+        if (
+            isinstance(redirect_status, bool)
+            or not isinstance(redirect_status, int)
+            or redirect_status not in _REDIRECT_STATUSES
+        ):
+            raise ValueError(
+                f"Redirect status at index {index} must be a supported redirect status."
+            )
         for key in ("from", "to"):
-            if not isinstance(item.get(key), str):
+            value = item.get(key)
+            if not isinstance(value, str):
                 raise ValueError(f"Redirect field '{key}' at index {index} must be a string.")
+            _validate_absolute_http_url(value, f"redirect.{key}")
         redirect_items.append(
             f"<li>{redirect_status}: {html.escape(item['from'], quote=True)} "
             f"→ {html.escape(item['to'], quote=True)}</li>"
@@ -129,21 +209,44 @@ def render_html(result: dict[str, Any]) -> str:
         redirect_items.append("<li>None</li>")
 
     addresses = _required_list(result, "resolved_addresses")
-    if any(not isinstance(address, str) for address in addresses):
-        raise ValueError("Every resolved address must be a string.")
+    for address in addresses:
+        if not isinstance(address, str):
+            raise ValueError("Every resolved address must be a string.")
+        try:
+            ipaddress.ip_address(address)
+        except ValueError as exc:
+            raise ValueError("Every resolved address must be a valid IP address.") from exc
 
     version = _required_text(result, "version")
     summary = _required_text(result, "summary")
-    target = _required_text(result, "target")
-    final_url = _required_text(result, "final_url")
+    target_raw = result.get("target")
+    final_url_raw = result.get("final_url")
+    if not isinstance(target_raw, str):
+        raise ValueError("Report field 'target' must be a string.")
+    if not isinstance(final_url_raw, str):
+        raise ValueError("Report field 'final_url' must be a string.")
+    _validate_absolute_http_url(target_raw, "target")
+    _validate_absolute_http_url(final_url_raw, "final_url")
+    target = html.escape(target_raw, quote=True)
+    final_url = html.escape(final_url_raw, quote=True)
     disclaimer = _required_text(result, "disclaimer")
     addresses_text = html.escape(", ".join(addresses), quote=True)
+
     https = result.get("https")
     if not isinstance(https, bool):
         raise ValueError("Report field 'https' must be a boolean.")
+    final_scheme = urllib.parse.urlsplit(final_url_raw).scheme.lower()
+    if https != (final_scheme == "https"):
+        raise ValueError("Report transport flag does not match final_url scheme.")
     protocol = "HTTPS" if https else "HTTP"
     total_timeout_text = (
         f"{total_timeout:.3f}s" if total_timeout is not None else "Not configured"
+    )
+
+    not_applicable_section = (
+        _render_table("Not Applicable", ("Check", "Reason"), not_applicable_rows)
+        if not_applicable
+        else '<section class="panel"><h2>Not Applicable</h2><p>None.</p></section>'
     )
 
     return f"""<!doctype html>
@@ -165,7 +268,7 @@ th{{color:#e63946}}code{{overflow-wrap:anywhere}}.score{{font-size:2rem;font-wei
 </style></head><body><main>
 <h1><span>WebGuard</span> Security Report</h1>
 <p class="muted">Generated by ScaryNet WebGuard v{version}</p>
-<section class="panel"><div class="score">{score:.0f}/100</div>
+<section class="panel"><div class="score">{score}/100</div>
 <p>{summary}</p>
 <div class="counts">
 <div><strong>{len(passed_checks)}</strong>Passed checks</div>
@@ -174,7 +277,7 @@ th{{color:#e63946}}code{{overflow-wrap:anywhere}}.score{{font-size:2rem;font-wei
 <div><strong>{len(not_applicable)}</strong>Not applicable</div>
 </div>
 <div class="meta">
-<div><strong>HTTP status</strong>{int(status)}</div>
+<div><strong>HTTP status</strong>{status}</div>
 <div><strong>Transport</strong>{protocol}</div>
 <div><strong>Elapsed</strong>{elapsed:.3f}s</div>
 <div><strong>Socket timeout</strong>{request_timeout:.3f}s</div>
@@ -187,6 +290,6 @@ th{{color:#e63946}}code{{overflow-wrap:anywhere}}.score{{font-size:2rem;font-wei
 {_render_table("Passed Checks", ("Check", "Evidence"), passed_rows)}
 {_render_table("Security Findings", ("Severity", "Check", "Observation", "Recommendation"), finding_rows)}
 {_render_table("Informational Observations", ("Type", "Observation", "Details", "Recommendation"), observation_rows)}
-{_render_table("Not Applicable", ("Check", "Reason"), not_applicable_rows)}
+{not_applicable_section}
 <p class="muted">{disclaimer}</p>
 </main></body></html>"""
