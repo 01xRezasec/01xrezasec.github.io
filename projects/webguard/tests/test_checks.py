@@ -335,6 +335,11 @@ class HTMLReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "severity"):
             render_html(result)
 
+    def test_html_report_rejects_score_inconsistent_with_findings(self):
+        result = report_fixture(score=84)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            render_html(result)
+
     def test_html_report_rejects_non_redirect_status(self):
         result = report_fixture(redirects=[{
             "status": 200, "from": "https://example.test/",
