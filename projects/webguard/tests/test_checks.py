@@ -155,10 +155,95 @@ class HeaderChecksTests(unittest.TestCase):
         names = self.finding_names({"X-XSS-Protection": "1; mode=block"})
         self.assertNotIn("X-XSS-Protection", names)
 
+
+    def test_html_report_escapes_all_untrusted_report_fields(self):
+        result = {
+            "version": "<img src=x>", "score": 75, "summary": "<script>alert(1)</script>",
+            "target": "https://example.test/?q=<svg>", "final_url": "https://example.test/",
+            "status_code": 200, "https": True,
+            "timing": {
+                "elapsed_seconds": 0.1, "request_timeout_seconds": 5.0,
+                "total_timeout_seconds": None,
+            },
+            "resolved_addresses": ["127.0.0.1"],
+            "redirects": [{
+                "status": 302, "from": "https://a.test/?x=<script>",
+                "to": "https://b.test/?x=\" onmouseover=\"alert(1)",
+            }],
+            "findings": [{
+                "severity": "LOW", "name": "<iframe>", "details": "<img src=x onerror=alert(1)>",
+                "recommendation": "<script>alert(2)</script>",
+            }],
+            "disclaimer": "<script>bad</script>",
+        }
+        report = render_html(result)
+        self.assertNotIn("<script>", report)
+        self.assertNotIn("<iframe>", report)
+        self.assertNotIn("<img", report)
+        self.assertIn("&lt;script&gt;", report)
+        self.assertIn("&lt;iframe&gt;", report)
+
+    def test_html_report_rejects_invalid_score_and_status(self):
+        base = {
+            "version": "0.1.0", "score": 101, "summary": "ok",
+            "target": "https://example.com", "final_url": "https://example.com",
+            "status_code": 200, "https": True,
+            "timing": {
+                "elapsed_seconds": 0.1, "request_timeout_seconds": 5.0,
+                "total_timeout_seconds": 10.0,
+            },
+            "resolved_addresses": [], "redirects": [], "findings": [],
+            "disclaimer": "test",
+        }
+        with self.assertRaisesRegex(ValueError, "score"):
+            render_html(base)
+        base["score"] = 80
+        base["status_code"] = 999
+        with self.assertRaisesRegex(ValueError, "status_code"):
+            render_html(base)
+
+    def test_html_report_rejects_malformed_finding(self):
+        result = {
+            "version": "0.1.0", "score": 80, "summary": "ok",
+            "target": "https://example.com", "final_url": "https://example.com",
+            "status_code": 200, "https": True,
+            "timing": {
+                "elapsed_seconds": 0.1, "request_timeout_seconds": 5.0,
+                "total_timeout_seconds": 10.0,
+            },
+            "resolved_addresses": [], "redirects": [],
+            "findings": [{"severity": "LOW"}], "disclaimer": "test",
+        }
+        with self.assertRaisesRegex(ValueError, "Finding field"):
+            render_html(result)
+
+    def test_html_report_renders_empty_findings_and_optional_total_budget(self):
+        result = {
+            "version": "0.1.0", "score": 100, "summary": "ok",
+            "target": "https://example.com", "final_url": "https://example.com",
+            "status_code": 204, "https": True,
+            "timing": {
+                "elapsed_seconds": 0.1, "request_timeout_seconds": 5.0,
+                "total_timeout_seconds": None,
+            },
+            "resolved_addresses": [], "redirects": [], "findings": [],
+            "disclaimer": "test",
+        }
+        report = render_html(result)
+        self.assertIn("No findings were recorded.", report)
+        self.assertIn("Not configured", report)
+        self.assertIn("204", report)
+
     def test_html_report_escapes_untrusted_text(self):
         result = {
             "version": "0.1.0", "score": 90, "summary": "ok",
             "target": "https://example.com", "final_url": "https://example.com",
+            "status_code": 200, "https": True,
+            "timing": {
+                "elapsed_seconds": 0.25,
+                "request_timeout_seconds": 10.0,
+                "total_timeout_seconds": 30.0,
+            },
             "resolved_addresses": ["93.184.216.34"], "redirects": [],
             "findings": [{
                 "severity": "LOW", "name": "<script>", "details": "<img src=x>",
