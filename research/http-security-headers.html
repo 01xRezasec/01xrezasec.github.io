@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A practical analysis of HTTP security headers, their defensive value, configuration examples, and common deployment mistakes.">
+  <meta name="theme-color" content="#08090b">
+  <title>HTTP Security Headers: A Practical Security Analysis | ScaryNet</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    .article-wrap { max-width: 860px; margin: 0 auto; padding: 85px 0 110px; }
+    .article-meta { color: var(--muted); font-size: 12px; margin: 0 0 28px; }
+    .article-wrap h1 { font-size: clamp(42px, 7vw, 68px); letter-spacing: -3px; margin: 18px 0 20px; }
+    .article-lead { color: var(--muted); font-size: 17px; line-height: 1.9; margin-bottom: 42px; }
+    .article-body h2 { font: 600 27px 'Space Grotesk', sans-serif; margin: 38px 0 12px; }
+    .article-body p, .article-body li { color: #c3c7d0; font-size: 15px; line-height: 1.9; }
+    .article-body ul { padding-left: 22px; margin: 12px 0 20px; }
+    .article-body pre { overflow-x: auto; padding: 18px 20px; margin: 16px 0; background: #111318; border: 1px solid var(--border); border-radius: 5px; color: #f3f4f6; font: 13px/1.8 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .article-body code { color: #ff8b94; font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .article-note { border-left: 3px solid var(--red); background: #111318; padding: 16px 20px; margin: 22px 0; }
+    .article-note p { margin: 0; }
+    .article-back { display: inline-block; color: var(--red); font-size: 13px; margin-top: 42px; }
+    @media (max-width: 700px) { .article-wrap { padding: 60px 0 80px; } .article-wrap h1 { letter-spacing: -2px; } }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <div class="container nav-wrapper">
+    <a href="../index.html" class="logo">Scary<span>Net</span></a>
+    <nav class="nav">
+      <a href="../index.html">Home</a>
+      <a href="../projects.html">Projects</a>
+      <a href="../tools.html">Tools</a>
+      <a href="../research.html" class="active">Research</a>
+      <a href="../blog.html">Blog</a>
+      <a href="../about.html">About</a>
+      <a href="../contact.html">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container article-wrap">
+  <span class="eyebrow">WEB APPLICATION SECURITY</span>
+  <h1>HTTP Security Headers: A Practical Security Analysis</h1>
+  <p class="article-meta">ScaryNet Research Team · Technical Note · 5 min read</p>
+  <p class="article-lead">HTTP response headers allow a web application to communicate important security policies to browsers. Correctly configured headers can reduce exposure to several client-side attack classes, but they are defense-in-depth controls—not a substitute for secure application design.</p>
+
+  <article class="article-body">
+    <h2>1. Content-Security-Policy (CSP)</h2>
+    <p>CSP restricts the sources from which a browser may load resources. A restrictive starting policy for a site that serves its scripts and styles from its own origin could look like this:</p>
+    <pre><code>Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'</code></pre>
+    <p><code>default-src</code> establishes a fallback, <code>object-src 'none'</code> disables plugin content, and <code>frame-ancestors 'none'</code> prevents the page from being embedded. Real applications often need carefully scoped sources, nonces, or hashes. Test a new policy with <code>Content-Security-Policy-Report-Only</code> before enforcing it to avoid breaking legitimate resources.</p>
+
+    <h2>2. Strict-Transport-Security (HSTS)</h2>
+    <p>HSTS tells supporting browsers to use HTTPS for future requests to the host:</p>
+    <pre><code>Strict-Transport-Security: max-age=31536000; includeSubDomains</code></pre>
+    <p>The example sets a one-year policy. Add <code>includeSubDomains</code> only after confirming every affected subdomain supports HTTPS. HSTS must be delivered over a valid HTTPS connection; it does not replace correct TLS configuration or certificate management.</p>
+
+    <h2>3. X-Content-Type-Options</h2>
+    <p>This header prevents browsers from MIME-sniffing a response and interpreting it as a different content type:</p>
+    <pre><code>X-Content-Type-Options: nosniff</code></pre>
+    <p>It is especially relevant when serving user-uploaded files or static assets. The server must still send accurate <code>Content-Type</code> values.</p>
+
+    <h2>4. X-Frame-Options</h2>
+    <p>This header provides a legacy browser control against unwanted framing:</p>
+    <pre><code>X-Frame-Options: DENY</code></pre>
+    <p><code>DENY</code> blocks framing entirely, while <code>SAMEORIGIN</code> allows framing by the same origin. For modern deployments, CSP's <code>frame-ancestors</code> directive offers more flexible control and should generally be preferred.</p>
+
+    <h2>5. Referrer-Policy</h2>
+    <p>This header controls how much referrer information is sent when users navigate from one page to another:</p>
+    <pre><code>Referrer-Policy: strict-origin-when-cross-origin</code></pre>
+    <p>This policy sends the full URL for same-origin requests, but only the origin for cross-origin HTTPS requests. It helps limit unnecessary URL disclosure to external sites.</p>
+
+    <h2>Practical Verification</h2>
+    <p>For a system you own or are explicitly authorized to assess, inspect the response headers with:</p>
+    <pre><code>curl -sSI https://your-authorized-domain.example</code></pre>
+    <p>Review the returned headers in context. A missing header is not automatically a critical vulnerability, and a present header is not proof that the application is secure. Validate policy behavior, application requirements, and related controls before assigning risk.</p>
+
+    <div class="article-note">
+      <p><strong>Key takeaway:</strong> Security headers strengthen browser-side defenses, but meaningful protection depends on correct policy design, secure application logic, and ongoing testing.</p>
+    </div>
+  </article>
+  <a class="article-back" href="../research.html">← Back to Research</a>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>© 2026 ScaryNet. Built with curiosity and code.</p>
+    <p><a href="https://github.com/01xrezasec" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="../contact.html">Contact</a></p>
+  </div>
+</footer>
+</body>
+</html>
