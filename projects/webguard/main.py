@@ -9,6 +9,7 @@ import math
 import sys
 from pathlib import Path
 
+from webguard._version import VERSION
 from webguard.report import render_html
 from webguard.scanner import RequestTimeoutError, ScanTimeoutError, scan
 
@@ -17,6 +18,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="webguard",
         description="Passive HTTP/TLS security-header assessment for authorized targets.",
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {VERSION}",
+        help="Show the WebGuard version and exit",
     )
     parser.add_argument("url", help="Target URL (http:// or https://)")
     parser.add_argument(
