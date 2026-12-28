@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import shutil
 import ssl
+import subprocess
+import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -44,11 +47,6 @@ class HTTPTestHandler(BaseHTTPRequestHandler):
         pass
 
 
-FIXTURES = Path(__file__).parent / "fixtures"
-TLS_CERT = FIXTURES / "localhost-cert.pem"
-TLS_KEY = FIXTURES / "localhost-key.pem"
-
-
 class WebGuardHTTPIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -58,26 +56,51 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         cls.thread.start()
         cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
 
-        tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls_context.load_cert_chain(TLS_CERT, TLS_KEY)
-        cls.https_server = ThreadingHTTPServer(("127.0.0.1", 0), HTTPTestHandler)
-        cls.https_server.socket = tls_context.wrap_socket(
-            cls.https_server.socket, server_side=True
-        )
-        cls.https_thread = threading.Thread(
-            target=cls.https_server.serve_forever, daemon=True
-        )
-        cls.https_thread.start()
-        cls.https_url = f"https://127.0.0.1:{cls.https_server.server_port}"
+        cls.openssl = shutil.which("openssl")
+        cls.https_server = None
+        cls.https_thread = None
+        cls.temp_dir = None
+        if cls.openssl:
+            cls.temp_dir = tempfile.TemporaryDirectory(prefix="webguard-tls-")
+            cls.cert_path = Path(cls.temp_dir.name) / "localhost-cert.pem"
+            cls.key_path = Path(cls.temp_dir.name) / "localhost-key.pem"
+            subprocess.run(
+                [
+                    cls.openssl, "req", "-x509", "-newkey", "rsa:2048",
+                    "-sha256", "-days", "1", "-nodes",
+                    "-keyout", str(cls.key_path), "-out", str(cls.cert_path),
+                    "-subj", "/CN=localhost",
+                    "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tls_context.load_cert_chain(cls.cert_path, cls.key_path)
+            cls.https_server = ThreadingHTTPServer(
+                ("127.0.0.1", 0), HTTPTestHandler
+            )
+            cls.https_server.socket = tls_context.wrap_socket(
+                cls.https_server.socket, server_side=True
+            )
+            cls.https_thread = threading.Thread(
+                target=cls.https_server.serve_forever, daemon=True
+            )
+            cls.https_thread.start()
+            cls.https_url = f"https://127.0.0.1:{cls.https_server.server_port}"
 
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=3)
-        cls.https_server.shutdown()
-        cls.https_server.server_close()
-        cls.https_thread.join(timeout=3)
+        if cls.https_server is not None:
+            cls.https_server.shutdown()
+            cls.https_server.server_close()
+            cls.https_thread.join(timeout=3)
+        if cls.temp_dir is not None:
+            cls.temp_dir.cleanup()
 
     def test_real_http_request_receives_status_and_headers(self):
         result = scan(f"{self.base_url}/secure", allow_private=True)
@@ -115,8 +138,9 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-public address"):
             scan(f"{self.base_url}/secure")
 
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required for TLS integration tests")
     def test_real_https_request_accepts_trusted_test_certificate(self):
-        trusted_context = ssl.create_default_context(cafile=str(TLS_CERT))
+        trusted_context = ssl.create_default_context(cafile=str(self.cert_path))
         with patch("webguard.scanner.ssl.create_default_context",
                    return_value=trusted_context):
             result = scan(f"{self.https_url}/secure", allow_private=True)
@@ -127,6 +151,7 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         self.assertNotIn("Content-Security-Policy", finding_names)
         self.assertNotIn("X-Content-Type-Options", finding_names)
 
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required for TLS integration tests")
     def test_rejects_untrusted_test_certificate(self):
         with self.assertRaises(ssl.SSLCertVerificationError):
             scan(f"{self.https_url}/secure", allow_private=True)
