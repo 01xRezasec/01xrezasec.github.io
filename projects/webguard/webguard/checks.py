@@ -10,6 +10,15 @@ from collections.abc import Mapping, Sequence
 
 HeaderInput = Mapping[str, str] | Sequence[tuple[str, str]]
 
+_KNOWN_CSP_DIRECTIVES = {
+    "base-uri", "block-all-mixed-content", "child-src", "connect-src",
+    "default-src", "fenced-frame-src", "font-src", "form-action",
+    "frame-ancestors", "frame-src", "img-src", "manifest-src", "media-src",
+    "navigate-to", "object-src", "plugin-types", "prefetch-src", "referrer",
+    "report-to", "report-uri", "sandbox", "script-src", "script-src-attr",
+    "script-src-elem", "style-src", "style-src-attr", "style-src-elem",
+    "trusted-types", "upgrade-insecure-requests", "webrtc", "worker-src",
+}
 _SOURCE_LIST_DIRECTIVES = {
     "child-src", "connect-src", "default-src", "font-src", "frame-src",
     "img-src", "manifest-src", "media-src", "object-src", "prefetch-src",
@@ -55,7 +64,10 @@ def _parse_csp_policy(policy: str) -> dict[str, list[str]]:
         if not parts:
             continue
         name = parts[0].lower()
-        if not _CSP_DIRECTIVE_NAME.fullmatch(name):
+        if (
+            not _CSP_DIRECTIVE_NAME.fullmatch(name)
+            or name not in _KNOWN_CSP_DIRECTIVES
+        ):
             continue
         if name not in directives:
             directives[name] = parts[1:]
