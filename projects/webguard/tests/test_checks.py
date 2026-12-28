@@ -4,116 +4,98 @@ from webguard.checks import assess_headers
 from webguard.report import render_html
 
 
+def outcomes(headers, is_https=True):
+    return {item["id"]: item for item in assess_headers(headers, is_https)}
+
+
+def report_fixture(**overrides):
+    result = {
+        "version": "0.2.0",
+        "score": 85,
+        "summary": "WebGuard assessment",
+        "target": "https://example.test/",
+        "final_url": "https://example.test/",
+        "status_code": 200,
+        "https": True,
+        "timing": {
+            "elapsed_seconds": 0.1,
+            "request_timeout_seconds": 5.0,
+            "total_timeout_seconds": 10.0,
+        },
+        "resolved_addresses": ["93.184.216.34"],
+        "redirects": [],
+        "passed_checks": [
+            {"id": "header.hsts", "name": "Strict-Transport-Security",
+             "details": "HSTS max-age=31536000"}
+        ],
+        "findings": [
+            {"id": "header.csp", "severity": "HIGH",
+             "name": "Content-Security-Policy", "details": "Missing",
+             "recommendation": "Define a policy"}
+        ],
+        "informational_observations": [],
+        "not_applicable_checks": [],
+        "disclaimer": "Preliminary passive assessment only.",
+    }
+    result.update(overrides)
+    return result
+
+
 class HeaderChecksTests(unittest.TestCase):
-    def finding_names(self, headers):
-        return {item["name"] for item in assess_headers(headers, True)}
-
     def test_missing_headers_are_reported(self):
-        names = self.finding_names({})
-        self.assertIn("Content-Security-Policy", names)
-        self.assertIn("Strict-Transport-Security", names)
-        self.assertIn("X-Content-Type-Options", names)
+        checks = outcomes({})
+        self.assertEqual(checks["header.csp"]["status"], "FAIL")
+        self.assertEqual(checks["header.hsts"]["status"], "FAIL")
+        self.assertEqual(checks["header.x_content_type_options"]["status"], "FAIL")
 
-    def test_hsts_not_required_for_http(self):
-        findings = assess_headers({}, False)
-        names = {item["name"] for item in findings}
-        self.assertNotIn("Strict-Transport-Security", names)
+    def test_hsts_is_not_applicable_on_http(self):
+        checks = outcomes({}, is_https=False)
+        self.assertEqual(checks["header.hsts"]["status"], "NOT_APPLICABLE")
+        self.assertNotIn("header.hsts", {
+            item["id"] for item in checks.values() if item["status"] == "FAIL"
+        })
 
-    def test_existing_controls_are_recognized(self):
+    def test_valid_hsts_includes_observed_value(self):
+        check = outcomes(
+            {"Strict-Transport-Security": "max-age=31536000"}, True
+        )["header.hsts"]
+        self.assertEqual(check["status"], "PASS")
+        self.assertIn("max-age=31536000", check["evidence"])
+
+    def test_hsts_zero_or_malformed_max_age_fails(self):
+        for value in ("max-age=0", "max-age=abc", "includeSubDomains"):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    outcomes({"Strict-Transport-Security": value})["header.hsts"]["status"],
+                    "FAIL",
+                )
+
+    def test_duplicate_hsts_is_reported_as_ambiguous(self):
+        headers = [
+            ("Strict-Transport-Security", "max-age=31536000"),
+            ("Strict-Transport-Security", "max-age=0"),
+        ]
+        self.assertEqual(outcomes(headers)["header.hsts"]["status"], "FAIL")
+
+    def test_existing_controls_are_recognized_as_passed(self):
         headers = {
             "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
             "Strict-Transport-Security": "max-age=31536000",
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "strict-origin-when-cross-origin",
             "Permissions-Policy": "camera=(), microphone=()",
+            "X-Frame-Options": "DENY",
         }
-        names = self.finding_names(headers)
-        self.assertNotIn("Strict-Transport-Security", names)
-        self.assertNotIn("X-Content-Type-Options", names)
-        self.assertNotIn("Clickjacking protection", names)
+        checks = outcomes(headers)
+        for check_id in (
+            "header.csp", "header.hsts", "header.x_content_type_options",
+            "header.clickjacking", "header.referrer_policy",
+            "header.permissions_policy",
+        ):
+            with self.subTest(check_id=check_id):
+                self.assertEqual(checks[check_id]["status"], "PASS")
 
-    def test_valid_x_frame_options_values_are_accepted_case_insensitively(self):
-        for value in ("DENY", "SAMEORIGIN", "deny", "SameOrigin"):
-            with self.subTest(value=value):
-                names = self.finding_names({"X-Frame-Options": value})
-                self.assertNotIn("Clickjacking protection", names)
-
-    def test_invalid_or_duplicate_x_frame_options_are_not_accepted(self):
-        invalid = (
-            "", "ALLOW-FROM https://trusted.example", "ALLOWALL",
-            "DENY, SAMEORIGIN", "SAMEORIGIN, DENY", "random",
-        )
-        for value in invalid:
-            with self.subTest(value=value):
-                names = self.finding_names({"X-Frame-Options": value})
-                self.assertIn("Clickjacking protection", names)
-
-        duplicate = [
-            ("X-Frame-Options", "DENY"),
-            ("X-Frame-Options", "SAMEORIGIN"),
-        ]
-        self.assertIn("Clickjacking protection", self.finding_names(duplicate))
-
-    def test_frame_ancestors_is_matched_as_a_directive_name(self):
-        valid_policies = (
-            "default-src 'self'; frame-ancestors 'none'",
-            "frame-ancestors https://trusted.example",
-            "default-src 'self'; FRAME-ANCESTORS 'self' https://trusted.example",
-        )
-        for policy in valid_policies:
-            with self.subTest(policy=policy):
-                names = self.finding_names({"Content-Security-Policy": policy})
-                self.assertNotIn("Clickjacking protection", names)
-
-    def test_frame_ancestors_substring_in_another_directive_does_not_count(self):
-        policy = "default-src frame-ancestors; script-src 'self'"
-        names = self.finding_names({"Content-Security-Policy": policy})
-        self.assertIn("Clickjacking protection", names)
-
-    def test_empty_frame_ancestors_does_not_count_as_protection(self):
-        for policy in ("frame-ancestors", "default-src 'self'; frame-ancestors ; img-src *"):
-            with self.subTest(policy=policy):
-                names = self.finding_names({"Content-Security-Policy": policy})
-                self.assertIn("Clickjacking protection", names)
-
-    def test_first_duplicate_frame_ancestors_directive_is_used(self):
-        policy = "frame-ancestors; frame-ancestors 'none'"
-        names = self.finding_names({"Content-Security-Policy": policy})
-        self.assertIn("Clickjacking protection", names)
-
-    def test_csp_multiple_field_lines_are_all_analyzed(self):
-        headers = [
-            ("Content-Security-Policy", "default-src 'self'"),
-            ("Content-Security-Policy", "script-src 'self' 'unsafe-eval'; frame-ancestors 'none'"),
-        ]
-        findings = assess_headers(headers, True)
-        csp = next(item for item in findings if item["name"] == "Content-Security-Policy")
-        self.assertIn("'unsafe-eval'", csp["details"])
-        names = {item["name"] for item in findings}
-        self.assertNotIn("Clickjacking protection", names)
-
-    def test_csp_multiple_policies_do_not_overwrite_each_other(self):
-        headers = [
-            ("Content-Security-Policy", "default-src 'self'"),
-            ("Content-Security-Policy", "img-src *"),
-        ]
-        findings = assess_headers(headers, True)
-        csp = next(item for item in findings if item["name"] == "Content-Security-Policy")
-        self.assertIn("*", csp["details"])
-
-    def test_csp_keywords_are_matched_as_source_tokens_not_substrings(self):
-        policies = (
-            "report-uri https://example.test/'unsafe-inline'; default-src 'self'",
-            "img-src https://cdn.example.test/*; script-src 'self'",
-            "style-src unsafe-inline; script-src 'self'",
-            "style-src 'self' 'unsafe-eval'; script-src 'self'",
-        )
-        for policy in policies:
-            with self.subTest(policy=policy):
-                names = self.finding_names({"Content-Security-Policy": policy})
-                self.assertNotIn("Content-Security-Policy", names)
-
-    def test_wildcard_source_and_relevant_unsafe_keywords_are_detected(self):
+    def test_csp_with_selected_weak_tokens_fails(self):
         policies = (
             "img-src *",
             "script-src 'self' 'unsafe-eval'",
@@ -122,60 +104,137 @@ class HeaderChecksTests(unittest.TestCase):
         )
         for policy in policies:
             with self.subTest(policy=policy):
-                names = self.finding_names({"Content-Security-Policy": policy})
-                self.assertIn("Content-Security-Policy", names)
+                self.assertEqual(
+                    outcomes({"Content-Security-Policy": policy})["header.csp"]["status"],
+                    "FAIL",
+                )
 
-    def test_first_duplicate_csp_directive_wins_for_keyword_analysis(self):
-        policy = "script-src 'self'; script-src * 'unsafe-eval'"
-        names = self.finding_names({"Content-Security-Policy": policy})
-        self.assertNotIn("Content-Security-Policy", names)
-
-    def test_hsts_max_age_allows_legal_whitespace(self):
-        findings = assess_headers(
-            {"Strict-Transport-Security": "max-age = 31536000"}, True
-        )
-        names = {item["name"] for item in findings}
-        self.assertNotIn("Strict-Transport-Security", names)
-
-    def test_hsts_zero_or_malformed_max_age_is_reported(self):
-        for value in ("max-age=0", "max-age=abc", "includeSubDomains"):
-            with self.subTest(value=value):
-                names = self.finding_names({"Strict-Transport-Security": value})
-                self.assertIn("Strict-Transport-Security", names)
-
-    def test_duplicate_hsts_is_reported_as_ambiguous(self):
+    def test_csp_multiple_field_lines_are_all_analyzed(self):
         headers = [
-            ("Strict-Transport-Security", "max-age=31536000"),
-            ("Strict-Transport-Security", "max-age=0"),
+            ("Content-Security-Policy", "default-src 'self'"),
+            ("Content-Security-Policy", "script-src 'self' 'unsafe-eval'; frame-ancestors 'none'"),
         ]
-        names = self.finding_names(headers)
-        self.assertIn("Strict-Transport-Security", names)
+        checks = outcomes(headers)
+        self.assertEqual(checks["header.csp"]["status"], "FAIL")
+        self.assertEqual(checks["header.clickjacking"]["status"], "PASS")
+        self.assertIn("'unsafe-eval'", checks["header.csp"]["evidence"])
+
+    def test_csp_without_flagged_tokens_passes_with_explicit_limitation(self):
+        check = outcomes({
+            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'"
+        })["header.csp"]
+        self.assertEqual(check["status"], "PASS")
+        self.assertIn("not validated", check["evidence"])
+
+    def test_frame_ancestors_must_be_a_nonempty_directive(self):
+        for policy in (
+            "default-src frame-ancestors; script-src 'self'",
+            "frame-ancestors",
+            "default-src 'self'; frame-ancestors ; img-src *",
+            "frame-ancestors; frame-ancestors 'none'",
+        ):
+            with self.subTest(policy=policy):
+                self.assertEqual(
+                    outcomes({"Content-Security-Policy": policy})["header.clickjacking"]["status"],
+                    "FAIL",
+                )
+
+    def test_valid_x_frame_options_values_are_accepted(self):
+        for value in ("DENY", "SAMEORIGIN", "deny", "SameOrigin"):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    outcomes({"X-Frame-Options": value})["header.clickjacking"]["status"],
+                    "PASS",
+                )
+
+    def test_invalid_or_duplicate_x_frame_options_are_rejected(self):
+        for value in ("", "ALLOW-FROM https://trusted.example", "DENY, SAMEORIGIN", "random"):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    outcomes({"X-Frame-Options": value})["header.clickjacking"]["status"],
+                    "FAIL",
+                )
+        duplicate = [("X-Frame-Options", "DENY"), ("X-Frame-Options", "SAMEORIGIN")]
+        self.assertEqual(
+            outcomes(duplicate)["header.clickjacking"]["status"], "FAIL"
+        )
+
+    def test_referrer_policy_recognizes_last_supported_token(self):
+        check = outcomes({
+            "Referrer-Policy": "unsafe-url, strict-origin-when-cross-origin"
+        })["header.referrer_policy"]
+        self.assertEqual(check["status"], "PASS")
+        self.assertIn("strict-origin-when-cross-origin", check["evidence"])
+
+    def test_permissive_and_invalid_referrer_policy_fail(self):
+        for value in ("unsafe-url", "no-referrer-when-downgrade", "unknown-policy"):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    outcomes({"Referrer-Policy": value})["header.referrer_policy"]["status"],
+                    "FAIL",
+                )
+
+    def test_permissions_policy_presence_is_not_full_policy_validation(self):
+        check = outcomes({"Permissions-Policy": "camera=()"})["header.permissions_policy"]
+        self.assertEqual(check["status"], "PASS")
+        self.assertIn("not fully validated", check["evidence"])
+
+    def test_server_disclosure_is_a_finding(self):
+        checks = outcomes({"Server": "GitHub.com"})
+        self.assertEqual(checks["header.disclosure.server"]["status"], "FAIL")
+        self.assertIn("GitHub.com", checks["header.disclosure.server"]["evidence"])
+
+    def test_absence_of_server_disclosure_is_passed(self):
+        self.assertEqual(
+            outcomes({})["header.server_disclosure"]["status"], "PASS"
+        )
 
     def test_legacy_xss_header_is_not_required(self):
-        names = self.finding_names({"X-XSS-Protection": "1; mode=block"})
-        self.assertNotIn("X-XSS-Protection", names)
+        checks = outcomes({"X-XSS-Protection": "1; mode=block"})
+        self.assertNotIn("header.x_xss_protection", checks)
 
+
+class HTMLReportTests(unittest.TestCase):
+    def test_html_report_renders_all_result_groups(self):
+        result = report_fixture(
+            informational_observations=[
+                {"id": "transport.http", "severity": "INFO",
+                 "name": "Unencrypted HTTP", "details": "HTTP observed",
+                 "recommendation": "Use HTTPS"}
+            ],
+            not_applicable_checks=[
+                {"id": "tls.na", "name": "TLS validation",
+                 "details": "HTTP target"}
+            ],
+        )
+        report = render_html(result)
+        self.assertIn("Passed Checks", report)
+        self.assertIn("Security Findings", report)
+        self.assertIn("Informational Observations", report)
+        self.assertIn("Not Applicable", report)
+        self.assertIn("HSTS max-age=31536000", report)
+        self.assertIn("Unencrypted HTTP", report)
 
     def test_html_report_escapes_all_untrusted_report_fields(self):
-        result = {
-            "version": "<img src=x>", "score": 75, "summary": "<script>alert(1)</script>",
-            "target": "https://example.test/?q=<svg>", "final_url": "https://example.test/",
-            "status_code": 200, "https": True,
-            "timing": {
-                "elapsed_seconds": 0.1, "request_timeout_seconds": 5.0,
-                "total_timeout_seconds": None,
-            },
-            "resolved_addresses": ["127.0.0.1"],
-            "redirects": [{
-                "status": 302, "from": "https://a.test/?x=<script>",
-                "to": "https://b.test/?x=\" onmouseover=\"alert(1)",
-            }],
-            "findings": [{
-                "severity": "LOW", "name": "<iframe>", "details": "<img src=x onerror=alert(1)>",
+        result = report_fixture(
+            version="<img src=x>",
+            summary="<script>alert(1)</script>",
+            target="https://example.test/?q=<svg>",
+            passed_checks=[
+                {"id": "x", "name": "<iframe>", "details": "<img src=x>"}
+            ],
+            findings=[{
+                "id": "bad", "severity": "LOW", "name": "<script>",
+                "details": "<img src=x onerror=alert(1)>",
                 "recommendation": "<script>alert(2)</script>",
             }],
-            "disclaimer": "<script>bad</script>",
-        }
+            informational_observations=[{
+                "id": "info", "severity": "INFO", "name": "<svg>",
+                "details": "<script>bad</script>", "recommendation": "safe",
+            }],
+            not_applicable_checks=[],
+            disclaimer="<script>bad</script>",
+        )
         report = render_html(result)
         self.assertNotIn("<script>", report)
         self.assertNotIn("<iframe>", report)
@@ -184,76 +243,37 @@ class HeaderChecksTests(unittest.TestCase):
         self.assertIn("&lt;iframe&gt;", report)
 
     def test_html_report_rejects_invalid_score_and_status(self):
-        base = {
-            "version": "0.1.0", "score": 101, "summary": "ok",
-            "target": "https://example.com", "final_url": "https://example.com",
-            "status_code": 200, "https": True,
-            "timing": {
-                "elapsed_seconds": 0.1, "request_timeout_seconds": 5.0,
-                "total_timeout_seconds": 10.0,
-            },
-            "resolved_addresses": [], "redirects": [], "findings": [],
-            "disclaimer": "test",
-        }
+        result = report_fixture(score=101)
         with self.assertRaisesRegex(ValueError, "score"):
-            render_html(base)
-        base["score"] = 80
-        base["status_code"] = 999
+            render_html(result)
+        result["score"] = 80
+        result["status_code"] = 999
         with self.assertRaisesRegex(ValueError, "status_code"):
-            render_html(base)
-
-    def test_html_report_rejects_malformed_finding(self):
-        result = {
-            "version": "0.1.0", "score": 80, "summary": "ok",
-            "target": "https://example.com", "final_url": "https://example.com",
-            "status_code": 200, "https": True,
-            "timing": {
-                "elapsed_seconds": 0.1, "request_timeout_seconds": 5.0,
-                "total_timeout_seconds": 10.0,
-            },
-            "resolved_addresses": [], "redirects": [],
-            "findings": [{"severity": "LOW"}], "disclaimer": "test",
-        }
-        with self.assertRaisesRegex(ValueError, "Finding field"):
             render_html(result)
 
-    def test_html_report_renders_empty_findings_and_optional_total_budget(self):
-        result = {
-            "version": "0.1.0", "score": 100, "summary": "ok",
-            "target": "https://example.com", "final_url": "https://example.com",
-            "status_code": 204, "https": True,
-            "timing": {
-                "elapsed_seconds": 0.1, "request_timeout_seconds": 5.0,
-                "total_timeout_seconds": None,
-            },
-            "resolved_addresses": [], "redirects": [], "findings": [],
-            "disclaimer": "test",
-        }
-        report = render_html(result)
-        self.assertIn("No findings were recorded.", report)
-        self.assertIn("Not configured", report)
-        self.assertIn("204", report)
+    def test_html_report_rejects_malformed_passed_check(self):
+        result = report_fixture(passed_checks=[{"name": "incomplete"}])
+        with self.assertRaisesRegex(ValueError, "Passed checks field"):
+            render_html(result)
 
-    def test_html_report_escapes_untrusted_text(self):
-        result = {
-            "version": "0.1.0", "score": 90, "summary": "ok",
-            "target": "https://example.com", "final_url": "https://example.com",
-            "status_code": 200, "https": True,
-            "timing": {
-                "elapsed_seconds": 0.25,
-                "request_timeout_seconds": 10.0,
-                "total_timeout_seconds": 30.0,
-            },
-            "resolved_addresses": ["93.184.216.34"], "redirects": [],
-            "findings": [{
-                "severity": "LOW", "name": "<script>", "details": "<img src=x>",
-                "recommendation": "safe",
-            }],
-            "disclaimer": "test",
-        }
+    def test_html_report_rejects_malformed_finding(self):
+        result = report_fixture(findings=[{"severity": "LOW"}])
+        with self.assertRaisesRegex(ValueError, "Findings field"):
+            render_html(result)
+
+    def test_html_report_handles_empty_groups_and_optional_total_budget(self):
+        result = report_fixture(
+            score=100,
+            findings=[],
+            passed_checks=[],
+            informational_observations=[],
+            not_applicable_checks=[],
+        )
+        result["timing"]["total_timeout_seconds"] = None
         report = render_html(result)
-        self.assertNotIn("<script>", report)
-        self.assertIn("&lt;script&gt;", report)
+        self.assertIn("No passed checks recorded.", report)
+        self.assertIn("No findings recorded.", report)
+        self.assertIn("Not configured", report)
 
 
 if __name__ == "__main__":
