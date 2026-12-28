@@ -27,7 +27,7 @@ The result is separated into \`passed_checks\`, \`findings\`, \`informational_ob
 
 Header coverage:
 
-- All received enforcing Content-Security-Policy field lines, parsed independently for selected source-list keyword indicators. Empty fields and fields containing no recognized directive do not count as a successful policy observation. The heuristic accounts for nonce/hash sources when interpreting 'unsafe-inline' in script/style element directives, but does not implement the complete CSP grammar.
+- All received enforcing Content-Security-Policy field lines, parsed independently for selected source-list keyword indicators. Empty fields, fields containing no recognized enforcing directive, and reporting-only policies using report-uri/report-to do not count as a successful policy observation. The heuristic accounts for nonce/hash sources when interpreting 'unsafe-inline' in script/style element directives, but does not implement the complete CSP grammar.
 - Strict-Transport-Security on HTTPS responses only.
 - X-Content-Type-Options.
 - Clickjacking protection through recognized X-Frame-Options values (DENY or SAMEORIGIN) or a structurally present, non-empty CSP frame-ancestors directive.
@@ -40,7 +40,7 @@ Transport outcomes:
 - An HTTP response is recorded as an informational observation because the connection does not provide TLS transport confidentiality or server authentication.
 - TLS certificate validation is marked not applicable for an HTTP final response.
 
-Repeated response header fields are preserved for assessment. Multiple enforcing CSP policies are analyzed independently because browsers enforce each policy; duplicate directives inside one policy use the first occurrence. Unknown directive names are ignored for the purpose of deciding whether a meaningful directive was observed. The focused CSP parser recognizes selected source-list tokens, but it is not a complete CSP grammar or source-expression validator. A CSP pass means only that at least one recognized directive was observed and the selected token heuristic did not identify its limited indicators. It does not prove that the policy is restrictive or effective.
+Repeated response header fields are preserved for assessment. Multiple enforcing CSP policies are analyzed independently because browsers enforce each policy; duplicate directives inside one policy use the first occurrence. Unknown directive names are ignored for the purpose of deciding whether a meaningful directive was observed. The focused CSP parser recognizes selected source-list tokens, but it is not a complete CSP grammar or source-expression validator. A CSP pass means only that at least one recognized enforcing directive (not merely report-uri or report-to) was observed and the selected token heuristic did not identify its limited indicators. It does not prove that the policy is restrictive or effective.
 
 The selected 'unsafe-inline' heuristic does not flag script/style element directives when a nonce or supported hash source is also present in that same directive, because browsers ignore 'unsafe-inline' in that context. Attribute directives are treated separately. This remains a focused heuristic, not a full browser-equivalent CSP evaluator.
 
