@@ -369,16 +369,4 @@ h1 span,
 .contact-section label {
   display: block;
   color: var(--text);
-  font-size: 13
-/* CENTER CONTACT FORM */
-
-.contact-section {
-  display: flex;
-  justify-content: center;
-}
-
-.contact-section form {
-  width: 100%;
-  max-width: 700px;
-  margin: 0 auto;
-}
+  font-s{
