@@ -255,3 +255,138 @@ h1 span,
     transform: none;
   }
 }
+
+/* SCARYNET HOMEPAGE */
+
+.home-hero {
+  min-height: 650px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: relative;
+  padding-top: 100px;
+}
+
+.home-hero h1 {
+  font-size: clamp(75px, 12vw, 145px);
+  letter-spacing: -8px;
+  line-height: .92;
+  font-weight: 800;
+}
+
+.home-hero h1 span {
+  text-shadow: 0 0 35px rgba(230,57,70,.25);
+}
+
+.home-hero p {
+  max-width: 550px;
+  margin-top: 15px;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  flex-wrap: wrap;
+  margin-top: 25px;
+}
+
+.secondary-btn {
+  color: var(--text);
+  font-size: 13px;
+  border-bottom: 1px solid var(--red);
+  padding: 12px 0;
+}
+
+.hero-status {
+  margin-top: 65px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #e63946;
+  border-radius: 50%;
+  margin-right: 10px;
+  box-shadow: 0 0 12px #e63946;
+}
+
+.section-block {
+  padding: 65px 0 30px;
+}
+
+.section-heading {
+  margin-bottom: 25px;
+}
+
+.section-heading h2,
+.contact-section h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(30px, 5vw, 48px);
+  line-height: 1.2;
+  margin-bottom: 15px;
+}
+
+.section-heading h2 span {
+  color: var(--red);
+}
+
+.section-heading p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.text-link {
+  display: inline-block;
+  color: var(--red);
+  font-size: 12px;
+  letter-spacing: 2px;
+  margin: 10px 0 80px;
+}
+
+.contact-section {
+  border: 1px solid var(--border);
+  background: linear-gradient(120deg, #15151a, #0d0e12);
+  padding: 65px;
+  margin: 40px 0 100px;
+  position: relative;
+  overflow: hidden;
+}
+
+.contact-section::after {
+  content: "";
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border: 1px solid rgba(230,57,70,.2);
+  border-radius: 50%;
+  right: -80px;
+  bottom: -100px;
+  box-shadow: 0 0 70px rgba(230,57,70,.1);
+  pointer-events: none;
+}
+
+.contact-section p {
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 500px;
+}
+
+@media (max-width: 600px) {
+  .home-hero {
+    min-height: 570px;
+  }
+
+  .home-hero h1 {
+    font-size: clamp(65px, 17vw, 95px);
+    letter-spacing: -5px;
+  }
+
+  .contact-section {
+    padding: 35px 25px;
+  }
+}
