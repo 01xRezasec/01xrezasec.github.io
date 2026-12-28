@@ -8,7 +8,6 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.client import HTTPResponse
 from typing import Any
 
 from .checks import assess_headers
@@ -55,15 +54,22 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def _build_opener(context: ssl.SSLContext) -> urllib.request.OpenerDirector:
+    # An explicit empty ProxyHandler prevents urllib from importing proxy
+    # settings from HTTP_PROXY / HTTPS_PROXY environment variables.
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=context),
+        _NoRedirect(),
+    )
+
+
 def _request(url: str, timeout: float, allow_private: bool) -> tuple[int, dict[str, str], str | None]:
     parsed = _validate_url(url)
     _check_destination(parsed.hostname or "", allow_private)
 
     context = ssl.create_default_context()
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPSHandler(context=context),
-        _NoRedirect(),
-    )
+    opener = _build_opener(context)
     request = urllib.request.Request(
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
