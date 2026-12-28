@@ -103,7 +103,10 @@ def render_html(result: dict[str, Any]) -> str:
     final_url = _required_text(result, "final_url")
     disclaimer = _required_text(result, "disclaimer")
     addresses_text = html.escape(", ".join(addresses), quote=True)
-    protocol = "HTTPS" if result.get("https") is True else "HTTP"
+    https = result.get("https")
+    if not isinstance(https, bool):
+        raise ValueError("Report field 'https' must be a boolean.")
+    protocol = "HTTPS" if https else "HTTP"
     total_timeout_text = (
         f"{total_timeout:.3f}s" if total_timeout is not None else "Not configured"
     )
