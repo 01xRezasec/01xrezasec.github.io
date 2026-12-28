@@ -390,3 +390,61 @@ h1 span,
     padding: 35px 25px;
   }
 }
+/* SCARYNET CONTACT FORM */
+
+.contact-section form {
+  max-width: 700px;
+  position: relative;
+  z-index: 1;
+}
+
+.contact-section label {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+  margin: 22px 0 8px;
+}
+
+.contact-section input,
+.contact-section select,
+.contact-section textarea {
+  width: 100%;
+  padding: 15px;
+  background: #08090b;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: .25s;
+}
+
+.contact-section input:focus,
+.contact-section select:focus,
+.contact-section textarea:focus {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(230,57,70,.1);
+}
+
+.contact-section textarea {
+  resize: vertical;
+  min-height: 150px;
+}
+
+.contact-section select option {
+  background: #111318;
+  color: white;
+}
+
+.contact-section form .btn {
+  border: none;
+  cursor: pointer;
+  margin-top: 25px;
+  font-family: inherit;
+}
+
+.contact-section input::placeholder,
+.contact-section textarea::placeholder {
+  color: #656b76;
+}
