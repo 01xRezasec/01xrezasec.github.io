@@ -9,6 +9,8 @@ import urllib.parse
 from collections.abc import Mapping
 from typing import Any
 
+from .scoring import calculate_score
+
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 _FINDING_SEVERITIES = {"HIGH", "MEDIUM", "LOW"}
 _INFORMATIONAL_SEVERITIES = {"INFO"}
@@ -169,6 +171,8 @@ def render_html(result: dict[str, Any]) -> str:
         recommendation_required=True,
     )
     _validate_check_group(not_applicable, "Not-applicable checks")
+    if score != calculate_score(findings):
+        raise ValueError("Report score does not match the supplied findings.")
 
     passed_rows = _render_rows(passed_checks, "Passed checks", ("name", "details"))
     finding_rows = _render_rows(
