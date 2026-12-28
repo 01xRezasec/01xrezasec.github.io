@@ -27,10 +27,6 @@ _SOURCE_LIST_DIRECTIVES = {
     "script-src-elem", "script-src-attr", "style-src", "style-src-elem",
     "style-src-attr", "worker-src",
 }
-_INLINE_KEYWORD_DIRECTIVES = {
-    "script-src", "script-src-elem", "script-src-attr",
-    "style-src", "style-src-elem", "style-src-attr",
-}
 _NONCE_HASH_DIRECTIVES = {
     "script-src", "script-src-elem", "style-src", "style-src-elem",
 }
