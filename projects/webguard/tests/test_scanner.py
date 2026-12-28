@@ -4,6 +4,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from webguard.scanner import (
+    RequestTimeoutError,
+    ScanTimeoutError,
     _PinnedHTTPConnection,
     _PinnedHTTPSConnection,
     _check_destination,
@@ -45,6 +47,50 @@ class ConnectionFallbackTests(unittest.TestCase):
         second.connect.assert_called_once()
         second.request.assert_called_once()
         second.close.assert_called_once()
+
+    @patch("webguard.scanner._PinnedHTTPConnection")
+    @patch(
+        "webguard.scanner._check_destination",
+        return_value=["192.0.2.10", "93.184.216.34"],
+    )
+    def test_retries_next_validated_ip_after_connect_timeout(
+        self, _mock_check, mock_connection
+    ):
+        first = MagicMock()
+        first.connect.side_effect = TimeoutError("connect timed out")
+        second = MagicMock()
+        response = MagicMock()
+        response.status = 200
+        response.getheaders.return_value = [("Content-Type", "text/plain")]
+        response.getheader.return_value = None
+        second.getresponse.return_value = response
+        mock_connection.side_effect = [first, second]
+
+        result = _request("http://example.test/", 0.01, False)
+
+        self.assertEqual(result[0], 200)
+        first.request.assert_not_called()
+        first.close.assert_called_once()
+        second.request.assert_called_once()
+        second.close.assert_called_once()
+
+    @patch("webguard.scanner._PinnedHTTPConnection")
+    @patch(
+        "webguard.scanner._check_destination",
+        return_value=["192.0.2.10"],
+    )
+    def test_raises_request_timeout_when_all_connect_attempts_time_out(
+        self, _mock_check, mock_connection
+    ):
+        connection = MagicMock()
+        connection.connect.side_effect = TimeoutError("connect timed out")
+        mock_connection.return_value = connection
+
+        with self.assertRaises(RequestTimeoutError):
+            _request("http://example.test/", 0.01, False)
+
+        connection.request.assert_not_called()
+        connection.close.assert_called_once()
 
     @patch("webguard.scanner._PinnedHTTPConnection")
     @patch(
