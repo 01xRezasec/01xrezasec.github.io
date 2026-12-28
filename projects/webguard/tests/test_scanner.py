@@ -1,8 +1,9 @@
 import socket
+import ssl
 import unittest
 from unittest.mock import patch
 
-from webguard.scanner import _check_destination, _validate_url
+from webguard.scanner import _build_opener, _check_destination, _validate_url
 
 
 def addrinfo(address):
@@ -56,3 +57,14 @@ class DestinationSafetyTests(unittest.TestCase):
     def test_rejects_empty_dns_response(self, _mock_dns):
         with self.assertRaisesRegex(OSError, "No IP addresses resolved"):
             _check_destination("empty.example", allow_private=False)
+
+
+class OpenerSafetyTests(unittest.TestCase):
+    def test_proxy_environment_is_not_used(self):
+        opener = _build_opener(ssl.create_default_context())
+        proxy_handlers = [
+            handler for handler in opener.handlers
+            if isinstance(handler, __import__("urllib.request").request.ProxyHandler)
+        ]
+        self.assertEqual(len(proxy_handlers), 1)
+        self.assertEqual(proxy_handlers[0].proxies, {})
