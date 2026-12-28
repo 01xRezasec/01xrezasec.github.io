@@ -21,6 +21,10 @@ class ScanTimeoutError(TimeoutError):
     """Raised when the overall scan deadline expires."""
 
 
+class RequestTimeoutError(TimeoutError):
+    """Raised when an individual socket operation exceeds its timeout."""
+
+
 def _validate_url(url: str) -> urllib.parse.SplitResult:
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme.lower() not in {"http", "https"}:
@@ -148,6 +152,7 @@ def _request(
         )
 
     connection_errors: list[str] = []
+    connection_timeouts: list[TimeoutError] = []
     for address in addresses:
         operation_timeout = _remaining_timeout(timeout, deadline)
         if is_https:
@@ -164,6 +169,15 @@ def _request(
         except ssl.SSLCertVerificationError:
             connection.close()
             raise
+        except TimeoutError as exc:
+            connection.close()
+            if deadline is not None and time.monotonic() >= deadline:
+                raise ScanTimeoutError("Total scan timeout exceeded.") from exc
+            connection_timeouts.append(exc)
+            connection_errors.append(f"{address}: {exc}")
+            # A connect timeout is still a pre-request failure. Trying another
+            # already-validated address is safe; the shared deadline still applies.
+            continue
         except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
             connection_errors.append(f"{address}: {exc}")
             connection.close()
@@ -190,11 +204,18 @@ def _request(
         except TimeoutError as exc:
             if deadline is not None and time.monotonic() >= deadline:
                 raise ScanTimeoutError("Total scan timeout exceeded.") from exc
-            raise
+            raise RequestTimeoutError(
+                f"Socket operation exceeded the {timeout:g}-second per-operation timeout."
+            ) from exc
         finally:
             connection.close()
 
     _remaining_timeout(timeout, deadline)
+    if connection_timeouts:
+        raise RequestTimeoutError(
+            f"Connection attempts exceeded the {timeout:g}-second per-operation timeout "
+            f"for all remaining validated addresses. {'; '.join(connection_errors)}"
+        ) from connection_timeouts[-1]
     details = "; ".join(connection_errors)
     raise OSError(
         f"Could not connect to any validated address for {hostname}. {details}"
