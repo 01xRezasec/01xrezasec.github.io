@@ -2,16 +2,44 @@
 
 A lightweight, defensive HTTP/TLS configuration scanner by ScaryNet.
 
-WebGuard performs a **passive, single-request assessment** of an explicitly supplied HTTP(S) URL. It checks transport security and common response headers, then produces terminal, JSON, or standalone HTML output.
+WebGuard performs a **passive assessment** of an explicitly supplied HTTP(S) URL. It inspects response security headers and transport behavior, follows a bounded redirect chain, and produces terminal, JSON, or standalone HTML output.
 
-## Features
+## Security and transport behavior
 
-- HTTPS and TLS certificate verification through Python's standard library.
-- Security-header checks: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options / CSP frame-ancestors, Referrer-Policy, and Permissions-Policy.
-- Informational disclosure checks for Server and X-Powered-By.
-- Redirect-chain reporting, with destination validation.
-- JSON and HTML reports; no third-party runtime dependencies.
-- Unit tests for the security-header assessment logic.
+- Uses Python's standard-library HTTP and TLS clients; no third-party runtime dependencies.
+- Verifies TLS certificates against the platform trust store and preserves hostname verification/SNI.
+- Resolves destinations, rejects non-public IP addresses by default, and pins each connection to an address that passed validation.
+- Revalidates every redirect destination; connection fallback is limited to validated addresses and happens before an HTTP request is sent.
+- Sends ordinary GET requests only. It does not crawl, exploit, brute-force, or attempt authentication.
+
+## Assessment coverage
+
+- Content-Security-Policy and selected unsafe directive indicators.
+- Strict-Transport-Security (HTTPS responses only).
+- X-Content-Type-Options.
+- Clickjacking protection through X-Frame-Options or CSP frame-ancestors.
+- Referrer-Policy and Permissions-Policy.
+- Informational disclosure through Server and X-Powered-By.
+- Redirect-chain and final-response metadata.
+
+Header presence is not equivalent to a correct or effective policy. Findings are signals for analyst review, not proof of exploitability or security.
+
+## Time budgets
+
+WebGuard provides two independent limits:
+
+- `--timeout`: maximum socket-operation timeout, including connection/TLS establishment and response-header reads (default: 10 seconds).
+- `--total-timeout`: overall monotonic time budget shared across address attempts and redirect hops (default: 30 seconds).
+
+Example:
+
+```bash
+python main.py https://example.com --timeout 5 --total-timeout 15
+```
+
+The overall deadline is checked before and after DNS resolution. Python's portable `socket.getaddrinfo()` API is a blocking system resolver call and does not expose a reliable per-call timeout; consequently, the deadline cannot forcibly interrupt a resolver that stalls. If DNS returns after the budget expires, WebGuard aborts before opening a network connection. This limitation is explicit rather than presenting the deadline as a hard wall-clock guarantee over the operating-system resolver.
+
+A completed scan includes elapsed time and configured budgets in JSON output and the terminal summary. An expired overall budget raises a distinct `ScanTimeoutError`.
 
 ## Requirements
 
@@ -24,6 +52,7 @@ WebGuard performs a **passive, single-request assessment** of an explicitly supp
 python main.py https://example.com
 python main.py https://example.com --format json --output report.json
 python main.py https://example.com --format html --output report.html
+python main.py https://example.com --timeout 5 --total-timeout 15
 ```
 
 Run tests:
@@ -32,20 +61,18 @@ Run tests:
 python -m unittest discover -s tests -v
 ```
 
-## Safety and scope
+## Authorized use and destination safety
 
-Only scan systems you own or have explicit permission to assess. WebGuard makes ordinary HTTP GET requests; it does not exploit vulnerabilities, brute-force, crawl, or test authenticated areas.
+Only scan systems you own or have explicit permission to assess. By default, WebGuard blocks loopback, private, link-local, multicast, reserved, and unspecified IP destinations to reduce SSRF and accidental internal-network access. Redirect targets are checked too.
 
-By default, it blocks loopback, private, link-local, multicast, reserved, and unspecified IP destinations to reduce SSRF and accidental internal-network access. Redirect targets are checked too. For an isolated local lab that you control, use `--allow-private`; do not use that option for arbitrary URLs.
+For an isolated local lab that you control, use `--allow-private`. Never use that option for arbitrary URLs.
 
-The scanner follows a small, bounded redirect chain and verifies TLS certificates using the platform trust store. A passing result is not proof that a website is secure. Findings are preliminary signals and require contextual review.
+## Known scope limits
 
-## Limitations
-
-- Header presence is not equivalent to a correct or effective policy. CSP quality, for example, needs review of its directives and application behavior.
-- HSTS is assessed only when served over HTTPS; preload eligibility is not evaluated.
-- TLS protocol/cipher enumeration is outside this first version.
-- No crawling, JavaScript analysis, authentication, API fuzzing, or active exploitation.
+- No DNS hard-cancellation; see Time budgets.
+- No crawling, JavaScript analysis, authenticated testing, API fuzzing, or active exploitation.
+- TLS protocol/cipher enumeration is outside the current scope.
+- CSP effectiveness, HSTS deployment quality, and application-specific policy behavior require contextual review.
 
 ## Project
 
