@@ -268,6 +268,7 @@ class HTMLReportTests(unittest.TestCase):
 
     def test_html_report_escapes_all_untrusted_report_fields(self):
         result = report_fixture(
+            score=97,
             version="<img src=x>",
             summary="<script>alert(1)</script>",
             target="https://example.test/?q=<svg>",
