@@ -79,7 +79,7 @@ def _has_structural_csp_policy(policies: Sequence[str]) -> bool:
     return any(_parse_csp_policy(policy) for policy in policies)
 
 
-def _has_valid_frame_ancestors(policies: Sequence[str]) -> bool:
+def _has_nonempty_frame_ancestors(policies: Sequence[str]) -> bool:
     """Detect a non-empty frame-ancestors source list, without claiming full validation."""
     for policy in policies:
         directives = _parse_csp_policy(policy)
@@ -269,7 +269,7 @@ def assess_headers(headers: HeaderInput, is_https: bool) -> list[dict[str, str]]
 
     xfo_values = normalized.get("x-frame-options", [])
     has_xfo = _has_valid_x_frame_options(xfo_values)
-    has_frame_ancestors = _has_valid_frame_ancestors(csp_policies)
+    has_frame_ancestors = _has_nonempty_frame_ancestors(csp_policies)
     if has_xfo:
         checks.append(_check(
             "header.clickjacking", "Clickjacking protection", "PASS", "NONE",
