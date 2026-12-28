@@ -6,6 +6,31 @@ import re
 from collections.abc import Mapping
 
 
+def _has_valid_frame_ancestors(csp: str) -> bool:
+    """Return whether CSP contains a non-empty frame-ancestors directive.
+
+    This deliberately checks directive structure and presence, not whether the
+    supplied source expressions are appropriate for the application's threat
+    model or actually block every unwanted ancestor.
+    """
+    for raw_directive in csp.split(";"):
+        parts = raw_directive.strip().split()
+        if not parts or parts[0].lower() != "frame-ancestors":
+            continue
+        # CSP processing uses the first occurrence of a directive name.
+        return len(parts) > 1
+    return False
+
+
+def _has_valid_x_frame_options(value: str) -> bool:
+    """Recognize the interoperable X-Frame-Options values.
+
+    ALLOW-FROM is intentionally not accepted: it is obsolete and not
+    interoperably supported by modern browsers.
+    """
+    return value.strip().upper() in {"DENY", "SAMEORIGIN"}
+
+
 def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str, str]]:
     normalized = {str(k).lower(): str(v).strip() for k, v in headers.items()}
     findings: list[dict[str, str]] = []
@@ -18,7 +43,7 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
             "recommendation": recommendation,
         })
 
-    csp = normalized.get("content-security-policy")
+    csp = normalized.get("content-security-policy", "")
     if not csp:
         add("Content-Security-Policy", "HIGH",
             "No enforcing CSP header was observed.",
@@ -40,7 +65,7 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
                 "HTTPS response did not include HSTS.",
                 "After confirming HTTPS works across the domain, consider max-age and carefully evaluate includeSubDomains.")
         else:
-            max_age = re.search(r"(?:^|;)\s*max-age\s*=\s*(\d+)\s*(?:;|$)", hsts, re.IGNORECASE)
+            max_age = re.search(r"(?:^|;)\\s*max-age\\s*=\\s*(\\d+)\\s*(?:;|$)", hsts, re.IGNORECASE)
             if not max_age or int(max_age.group(1)) == 0:
                 add("Strict-Transport-Security", "MEDIUM",
                     "HSTS is present but does not contain a valid positive max-age directive.",
@@ -56,10 +81,13 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
             "The response did not set X-Content-Type-Options: nosniff.",
             "Set X-Content-Type-Options: nosniff and use correct Content-Type values.")
 
-    if "x-frame-options" not in normalized and "frame-ancestors" not in (csp or "").lower():
+    x_frame_options = normalized.get("x-frame-options", "")
+    has_xfo = _has_valid_x_frame_options(x_frame_options)
+    has_frame_ancestors = _has_valid_frame_ancestors(csp)
+    if not has_xfo and not has_frame_ancestors:
         add("Clickjacking protection", "MEDIUM",
-            "Neither X-Frame-Options nor CSP frame-ancestors was observed.",
-            "Use CSP frame-ancestors; retain X-Frame-Options where legacy browser support is required.")
+            "No valid X-Frame-Options value or non-empty CSP frame-ancestors directive was observed.",
+            "Use CSP frame-ancestors with an explicit, application-appropriate ancestor policy; retain X-Frame-Options: DENY or SAMEORIGIN for legacy browser support.")
 
     referrer = normalized.get("referrer-policy", "").lower()
     if not referrer:
