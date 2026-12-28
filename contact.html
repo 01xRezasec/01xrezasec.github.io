@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#08090b">
+  <title>Contact | ScaryNet</title>
+  <meta name="description" content="Contact ScaryNet about your next technical project.">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="logo" href="index.html">SCARY<span>NET</span></a>
+  <nav class="nav">
+    <a href="index.html">Home</a>
+    <a href="projects.html">Projects</a>
+    <a href="tools.html">Tools</a>
+    <a href="research.html">Research</a>
+    <a href="blog.html">Blog</a>
+    <a href="about.html">About</a>
+    <a class="active" href="contact.html">Contact</a>
+  </nav>
+</header>
+
+<main class="container">
+  <section class="page-hero">
+    <span class="eyebrow">06 / GET IN TOUCH</span>
+    <h1>Let's build<br><span>something.</span></h1>
+    <p>Have a project, technical challenge, or collaboration in mind? Tell us about it.</p>
+  </section>
+
+  <section class="contact-section">
+    <form action="https://formsubmit.co/scarynet3@gmail.com" method="POST">
+
+      <input type="hidden" name="_subject" value="New ScaryNet Project Inquiry">
+      <input type="hidden" name="_captcha" value="true">
+
+      <label for="name">Full Name</label>
+      <input id="name" type="text" name="name" placeholder="Your name" required>
+
+      <label for="email">Email Address</label>
+      <input id="email" type="email" name="email" placeholder="you@example.com" required>
+
+      <label for="type">Project Type</label>
+      <select id="type" name="project_type" required>
+        <option value="">Select a project type</option>
+        <option>Cybersecurity</option>
+        <option>Web Security</option>
+        <option>Python Development</option>
+        <option>Automation</option>
+        <option>Other</option>
+      </select>
+
+      <label for="budget">Estimated Budget</label>
+      <select id="budget" name="budget">
+        <option value="">Prefer not to say</option>
+        <option>Under $100</option>
+        <option>$100 - $500</option>
+        <option>$500 - $1000</option>
+        <option>$1000+</option>
+      </select>
+
+      <label for="message">Project Details</label>
+      <textarea id="message" name="message" rows="7"
+        placeholder="Tell us what you need..." required></textarea>
+
+      <button class="btn" type="submit">Send Project Inquiry ↗</button>
+    </form>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p>© 2026 ScaryNet — Security through engineering.</p>
+</footer>
+
+</body>
+</html>
