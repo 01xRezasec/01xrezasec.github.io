@@ -1,11 +1,13 @@
-"""HTTP fetcher with redirect and pinned-destination safety checks."""
+"""HTTP fetcher with redirect, pinned-destination, and deadline safety checks."""
 
 from __future__ import annotations
 
 import http.client
 import ipaddress
+import math
 import socket
 import ssl
+import time
 import urllib.parse
 from typing import Any
 
@@ -13,6 +15,10 @@ from .checks import assess_headers
 
 
 USER_AGENT = "WebGuard/0.1 (+https://01xrezasec.github.io/)"
+
+
+class ScanTimeoutError(TimeoutError):
+    """Raised when the overall scan deadline expires."""
 
 
 def _validate_url(url: str) -> urllib.parse.SplitResult:
@@ -23,11 +29,28 @@ def _validate_url(url: str) -> urllib.parse.SplitResult:
         raise ValueError("The URL must include a hostname.")
     if parsed.username or parsed.password:
         raise ValueError("URLs containing embedded credentials are not allowed.")
-    # Accessing .port also validates malformed and out-of-range ports.
     port = parsed.port
     if port is not None and not (1 <= port <= 65535):
         raise ValueError("Invalid port.")
     return parsed
+
+
+def _validate_timeouts(timeout: float, total_timeout: float | None) -> None:
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be a finite number greater than 0.")
+    if total_timeout is not None and (
+        not math.isfinite(total_timeout) or total_timeout <= 0
+    ):
+        raise ValueError("total_timeout must be a finite number greater than 0.")
+
+
+def _remaining_timeout(timeout: float, deadline: float | None) -> float:
+    if deadline is None:
+        return timeout
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise ScanTimeoutError("Total scan timeout exceeded.")
+    return min(timeout, remaining)
 
 
 def _check_destination(hostname: str, allow_private: bool) -> list[str]:
@@ -96,11 +119,20 @@ class _PinnedHTTPSConnection(_PinnedHTTPConnection):
 
 
 def _request(
-    url: str, timeout: float, allow_private: bool
+    url: str,
+    timeout: float,
+    allow_private: bool,
+    deadline: float | None = None,
 ) -> tuple[int, dict[str, str], str | None, list[str]]:
+    _remaining_timeout(timeout, deadline)
     parsed = _validate_url(url)
     hostname = parsed.hostname or ""
+
+    # getaddrinfo is a blocking system resolver API without a portable timeout.
+    # Check the overall deadline immediately after it returns.
     addresses = _check_destination(hostname, allow_private)
+    _remaining_timeout(timeout, deadline)
+
     port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
     is_https = parsed.scheme.lower() == "https"
     tls_context = ssl.create_default_context() if is_https else None
@@ -117,14 +149,15 @@ def _request(
 
     connection_errors: list[str] = []
     for address in addresses:
-        # All candidate addresses have passed the destination safety check.
-        # Retry only while establishing TCP/TLS; never resend an HTTP request.
+        operation_timeout = _remaining_timeout(timeout, deadline)
         if is_https:
             connection = _PinnedHTTPSConnection(
-                hostname, port, address, timeout, tls_context
+                hostname, port, address, operation_timeout, tls_context
             )
         else:
-            connection = _PinnedHTTPConnection(hostname, port, address, timeout)
+            connection = _PinnedHTTPConnection(
+                hostname, port, address, operation_timeout
+            )
 
         try:
             connection.connect()
@@ -134,9 +167,12 @@ def _request(
         except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
             connection_errors.append(f"{address}: {exc}")
             connection.close()
+            if deadline is not None and time.monotonic() >= deadline:
+                raise ScanTimeoutError("Total scan timeout exceeded.") from exc
             continue
 
         try:
+            # The socket timeout also bounds TLS-wrapped reads and HTTP headers.
             connection.request(
                 "GET",
                 path,
@@ -151,9 +187,14 @@ def _request(
             headers = {key: value for key, value in response.getheaders()}
             location = response.getheader("Location")
             return status, headers, location, addresses
+        except TimeoutError as exc:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise ScanTimeoutError("Total scan timeout exceeded.") from exc
+            raise
         finally:
             connection.close()
 
+    _remaining_timeout(timeout, deadline)
     details = "; ".join(connection_errors)
     raise OSError(
         f"Could not connect to any validated address for {hostname}. {details}"
@@ -164,15 +205,23 @@ def scan(
     url: str,
     *,
     timeout: float = 10.0,
+    total_timeout: float | None = None,
     max_redirects: int = 5,
     allow_private: bool = False,
 ) -> dict[str, Any]:
+    _validate_timeouts(timeout, total_timeout)
+    if max_redirects < 0:
+        raise ValueError("max_redirects must be zero or greater.")
+
+    started = time.monotonic()
+    deadline = started + total_timeout if total_timeout is not None else None
     current = url
     redirects: list[dict[str, Any]] = []
     visited: set[str] = set()
     resolved_addresses: list[str] = []
 
     for hop in range(max_redirects + 1):
+        _remaining_timeout(timeout, deadline)
         parsed = _validate_url(current)
         canonical = urllib.parse.urlunsplit(parsed)
         if canonical in visited:
@@ -180,7 +229,7 @@ def scan(
         visited.add(canonical)
 
         status, headers, location, resolved_addresses = _request(
-            current, timeout, allow_private
+            current, timeout, allow_private, deadline
         )
         if status in {301, 302, 303, 307, 308} and location:
             if hop >= max_redirects:
@@ -194,11 +243,13 @@ def scan(
     else:
         raise ValueError("Unable to complete request.")
 
+    _remaining_timeout(timeout, deadline)
     final_parsed = _validate_url(current)
     findings = assess_headers(headers, final_parsed.scheme.lower() == "https")
     score_weights = {"HIGH": 15, "MEDIUM": 8, "LOW": 3, "INFO": 0}
     deductions = sum(score_weights.get(item["severity"], 0) for item in findings)
     score = max(0, 100 - deductions)
+    elapsed = time.monotonic() - started
 
     return {
         "tool": "WebGuard",
@@ -209,6 +260,11 @@ def scan(
         "https": final_parsed.scheme.lower() == "https",
         "redirects": redirects,
         "resolved_addresses": resolved_addresses,
+        "timing": {
+            "elapsed_seconds": round(elapsed, 3),
+            "request_timeout_seconds": timeout,
+            "total_timeout_seconds": total_timeout,
+        },
         "findings": findings,
         "score": score,
         "summary": f"WebGuard assessment: {score}/100 | HTTP {status} | {'HTTPS' if final_parsed.scheme == 'https' else 'HTTP'} | {len(findings)} observations",
