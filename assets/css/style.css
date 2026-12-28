@@ -517,3 +517,8 @@ h1 span,
     transform: none;
   }
 }
+
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
