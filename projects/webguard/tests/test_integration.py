@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from webguard.scanner import ScanTimeoutError, scan
+from webguard.scanner import RequestTimeoutError, ScanTimeoutError, scan
 
 
 class HTTPTestHandler(BaseHTTPRequestHandler):
@@ -156,6 +156,15 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
     def test_blocks_loopback_without_explicit_lab_override(self):
         with self.assertRaisesRegex(ValueError, "non-public address"):
             scan(f"{self.base_url}/secure")
+
+    def test_per_operation_timeout_is_distinct_from_total_deadline(self):
+        with self.assertRaises(RequestTimeoutError):
+            scan(
+                f"{self.base_url}/delay/0.20",
+                timeout=0.05,
+                total_timeout=1.0,
+                allow_private=True,
+            )
 
     def test_total_deadline_covers_slow_response(self):
         with self.assertRaises(ScanTimeoutError):
