@@ -17,7 +17,7 @@ WebGuard performs a **passive assessment** of an explicitly supplied HTTP(S) URL
 - Content-Security-Policy and selected unsafe directive indicators.
 - Strict-Transport-Security (HTTPS responses only).
 - X-Content-Type-Options.
-- Clickjacking protection through X-Frame-Options or CSP frame-ancestors.
+- Clickjacking protection through recognized X-Frame-Options values (DENY or SAMEORIGIN) or a structurally present, non-empty CSP frame-ancestors directive. This is a presence check, not a full CSP policy validator.
 - Referrer-Policy and Permissions-Policy.
 - Informational disclosure through Server and X-Powered-By.
 - Redirect-chain and final-response metadata.
