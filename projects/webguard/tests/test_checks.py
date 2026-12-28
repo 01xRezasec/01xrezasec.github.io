@@ -38,12 +38,21 @@ class HeaderChecksTests(unittest.TestCase):
                 names = self.finding_names({"X-Frame-Options": value})
                 self.assertNotIn("Clickjacking protection", names)
 
-    def test_invalid_x_frame_options_values_are_not_accepted(self):
-        for value in ("", "ALLOW-FROM https://trusted.example", "ALLOWALL",
-                      "DENY, SAMEORIGIN", "SAMEORIGIN, DENY", "random"):
+    def test_invalid_or_duplicate_x_frame_options_are_not_accepted(self):
+        invalid = (
+            "", "ALLOW-FROM https://trusted.example", "ALLOWALL",
+            "DENY, SAMEORIGIN", "SAMEORIGIN, DENY", "random",
+        )
+        for value in invalid:
             with self.subTest(value=value):
                 names = self.finding_names({"X-Frame-Options": value})
                 self.assertIn("Clickjacking protection", names)
+
+        duplicate = [
+            ("X-Frame-Options", "DENY"),
+            ("X-Frame-Options", "SAMEORIGIN"),
+        ]
+        self.assertIn("Clickjacking protection", self.finding_names(duplicate))
 
     def test_frame_ancestors_is_matched_as_a_directive_name(self):
         valid_policies = (
@@ -72,6 +81,55 @@ class HeaderChecksTests(unittest.TestCase):
         names = self.finding_names({"Content-Security-Policy": policy})
         self.assertIn("Clickjacking protection", names)
 
+    def test_csp_multiple_field_lines_are_all_analyzed(self):
+        headers = [
+            ("Content-Security-Policy", "default-src 'self'"),
+            ("Content-Security-Policy", "script-src 'self' 'unsafe-eval'; frame-ancestors 'none'"),
+        ]
+        findings = assess_headers(headers, True)
+        csp = next(item for item in findings if item["name"] == "Content-Security-Policy")
+        self.assertIn("'unsafe-eval'", csp["details"])
+        names = {item["name"] for item in findings}
+        self.assertNotIn("Clickjacking protection", names)
+
+    def test_csp_multiple_policies_do_not_overwrite_each_other(self):
+        headers = [
+            ("Content-Security-Policy", "default-src 'self'"),
+            ("Content-Security-Policy", "img-src *"),
+        ]
+        findings = assess_headers(headers, True)
+        csp = next(item for item in findings if item["name"] == "Content-Security-Policy")
+        self.assertIn("*", csp["details"])
+
+    def test_csp_keywords_are_matched_as_source_tokens_not_substrings(self):
+        policies = (
+            "report-uri https://example.test/'unsafe-inline'; default-src 'self'",
+            "img-src https://cdn.example.test/*; script-src 'self'",
+            "style-src unsafe-inline; script-src 'self'",
+            "style-src 'self' 'unsafe-eval'; script-src 'self'",
+        )
+        for policy in policies:
+            with self.subTest(policy=policy):
+                names = self.finding_names({"Content-Security-Policy": policy})
+                self.assertNotIn("Content-Security-Policy", names)
+
+    def test_wildcard_source_and_relevant_unsafe_keywords_are_detected(self):
+        policies = (
+            "img-src *",
+            "script-src 'self' 'unsafe-eval'",
+            "style-src 'self' 'unsafe-inline'",
+            "script-src-attr 'unsafe-inline'",
+        )
+        for policy in policies:
+            with self.subTest(policy=policy):
+                names = self.finding_names({"Content-Security-Policy": policy})
+                self.assertIn("Content-Security-Policy", names)
+
+    def test_first_duplicate_csp_directive_wins_for_keyword_analysis(self):
+        policy = "script-src 'self'; script-src * 'unsafe-eval'"
+        names = self.finding_names({"Content-Security-Policy": policy})
+        self.assertNotIn("Content-Security-Policy", names)
+
     def test_hsts_max_age_allows_legal_whitespace(self):
         findings = assess_headers(
             {"Strict-Transport-Security": "max-age = 31536000"}, True
@@ -84,6 +142,14 @@ class HeaderChecksTests(unittest.TestCase):
             with self.subTest(value=value):
                 names = self.finding_names({"Strict-Transport-Security": value})
                 self.assertIn("Strict-Transport-Security", names)
+
+    def test_duplicate_hsts_is_reported_as_ambiguous(self):
+        headers = [
+            ("Strict-Transport-Security", "max-age=31536000"),
+            ("Strict-Transport-Security", "max-age=0"),
+        ]
+        names = self.finding_names(headers)
+        self.assertIn("Strict-Transport-Security", names)
 
     def test_legacy_xss_header_is_not_required(self):
         names = self.finding_names({"X-XSS-Protection": "1; mode=block"})
