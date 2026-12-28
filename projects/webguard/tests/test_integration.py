@@ -122,18 +122,30 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         if cls.temp_dir is not None:
             cls.temp_dir.cleanup()
 
-    def test_real_http_request_receives_status_and_headers(self):
+    def test_real_http_request_reports_header_passes_and_transport_info(self):
         result = scan(f"{self.base_url}/secure", allow_private=True)
 
         self.assertEqual(result["status_code"], 200)
         self.assertFalse(result["https"])
         self.assertEqual(result["redirects"], [])
         self.assertEqual(result["timing"]["request_timeout_seconds"], 10.0)
+        passed_names = {item["name"] for item in result["passed_checks"]}
+        self.assertIn("Content-Security-Policy", passed_names)
+        self.assertIn("X-Content-Type-Options", passed_names)
+        self.assertIn("Clickjacking protection", passed_names)
+        self.assertIn("Referrer-Policy", passed_names)
         finding_names = {item["name"] for item in result["findings"]}
         self.assertNotIn("Content-Security-Policy", finding_names)
         self.assertNotIn("X-Content-Type-Options", finding_names)
         self.assertNotIn("Clickjacking protection", finding_names)
-        self.assertNotIn("Referrer-Policy", finding_names)
+        observation_names = {
+            item["name"] for item in result["informational_observations"]
+        }
+        self.assertIn("Unencrypted HTTP transport", observation_names)
+        not_applicable_names = {
+            item["name"] for item in result["not_applicable_checks"]
+        }
+        self.assertIn("Strict-Transport-Security", not_applicable_names)
 
     def test_preserves_and_analyzes_repeated_csp_response_headers(self):
         result = scan(f"{self.base_url}/duplicate-csp", allow_private=True)
@@ -209,7 +221,7 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
                     )
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required for TLS integration tests")
-    def test_real_https_request_accepts_trusted_test_certificate(self):
+    def test_real_https_request_records_verified_tls_transport(self):
         trusted_context = ssl.create_default_context(cafile=str(self.cert_path))
         with patch("webguard.scanner.ssl.create_default_context",
                    return_value=trusted_context):
@@ -217,6 +229,9 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
 
         self.assertEqual(result["status_code"], 200)
         self.assertTrue(result["https"])
+        passed_ids = {item["id"] for item in result["passed_checks"]}
+        self.assertIn("transport.https", passed_ids)
+        self.assertIn("transport.tls_certificate_validation", passed_ids)
         finding_names = {item["name"] for item in result["findings"]}
         self.assertNotIn("Content-Security-Policy", finding_names)
         self.assertNotIn("X-Content-Type-Options", finding_names)
