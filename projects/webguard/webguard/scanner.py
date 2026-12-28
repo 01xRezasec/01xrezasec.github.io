@@ -222,6 +222,20 @@ def _request(
     )
 
 
+def _result_item(check: dict[str, str]) -> dict[str, str]:
+    """Convert a structured check to the stable report item schema."""
+    item = {
+        "id": check["id"],
+        "name": check["name"],
+        "details": check["evidence"],
+    }
+    if check["severity"] != "NONE":
+        item["severity"] = check["severity"]
+    if check["recommendation"]:
+        item["recommendation"] = check["recommendation"]
+    return item
+
+
 def scan(
     url: str,
     *,
@@ -266,7 +280,58 @@ def scan(
 
     _remaining_timeout(timeout, deadline)
     final_parsed = _validate_url(current)
-    findings = assess_headers(headers, final_parsed.scheme.lower() == "https")
+    is_https = final_parsed.scheme.lower() == "https"
+
+    raw_checks = assess_headers(headers, is_https)
+    passed_checks = [_result_item(item) for item in raw_checks if item["status"] == "PASS"]
+    findings = [
+        {
+            **_result_item(item),
+            "severity": item["severity"],
+            "recommendation": item["recommendation"],
+        }
+        for item in raw_checks if item["status"] == "FAIL"
+    ]
+    informational_observations = [
+        {
+            **_result_item(item),
+            "severity": item["severity"],
+            "recommendation": item["recommendation"],
+        }
+        for item in raw_checks if item["status"] == "INFO"
+    ]
+    not_applicable_checks = [
+        _result_item(item)
+        for item in raw_checks if item["status"] == "NOT_APPLICABLE"
+    ]
+
+    if is_https:
+        passed_checks.extend([
+            {
+                "id": "transport.https",
+                "name": "HTTPS transport",
+                "details": "The final response was successfully received over HTTPS.",
+            },
+            {
+                "id": "transport.tls_certificate_validation",
+                "name": "TLS certificate validation",
+                "details": "The TLS handshake completed using the platform trust store with certificate and hostname verification enabled.",
+            },
+        ])
+    else:
+        informational_observations.append({
+            "id": "transport.http",
+            "name": "Unencrypted HTTP transport",
+            "severity": "INFO",
+            "details": "The final response used HTTP; this connection does not provide TLS transport confidentiality or server authentication.",
+            "recommendation": "Use HTTPS and redirect HTTP traffic to the HTTPS origin where supported.",
+        })
+        not_applicable_checks.append({
+            "id": "transport.tls_certificate_validation",
+            "name": "TLS certificate validation",
+            "details": "Not applicable because the final response used HTTP.",
+        })
+
     score_weights = {"HIGH": 15, "MEDIUM": 8, "LOW": 3, "INFO": 0}
     deductions = sum(score_weights.get(item["severity"], 0) for item in findings)
     score = max(0, 100 - deductions)
@@ -274,11 +339,11 @@ def scan(
 
     return {
         "tool": "WebGuard",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "target": url,
         "final_url": current,
         "status_code": status,
-        "https": final_parsed.scheme.lower() == "https",
+        "https": is_https,
         "redirects": redirects,
         "resolved_addresses": resolved_addresses,
         "timing": {
@@ -286,8 +351,18 @@ def scan(
             "request_timeout_seconds": timeout,
             "total_timeout_seconds": total_timeout,
         },
+        "passed_checks": passed_checks,
         "findings": findings,
+        "informational_observations": informational_observations,
+        "not_applicable_checks": not_applicable_checks,
         "score": score,
-        "summary": f"WebGuard assessment: {score}/100 | HTTP {status} | {'HTTPS' if final_parsed.scheme == 'https' else 'HTTP'} | {len(findings)} observations",
-        "disclaimer": "Preliminary passive assessment only; a score is not proof that a website is secure.",
+        "summary": (
+            f"WebGuard assessment: {score}/100 | HTTP {status} | "
+            f"{'HTTPS' if is_https else 'HTTP'} | {len(findings)} findings"
+        ),
+        "disclaimer": (
+            "Preliminary passive assessment only; a score is not proof of security. "
+            "PASS indicates that a defined check's limited condition was observed, "
+            "not that the entire control or application is secure."
+        ),
     }
