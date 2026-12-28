@@ -101,12 +101,12 @@ def _csp_weak_tokens(policies: Sequence[str]) -> list[str]:
                 found.add("*")
 
         inline_fallbacks = (
-            ("script-src-elem", ("script-src-elem", "script-src", "default-src")),
-            ("script-src-attr", ("script-src-attr", "script-src", "default-src")),
-            ("style-src-elem", ("style-src-elem", "style-src", "default-src")),
-            ("style-src-attr", ("style-src-attr", "style-src", "default-src")),
+            ("script-src-elem", "script-src", "default-src"),
+            ("script-src-attr", "script-src", "default-src"),
+            ("style-src-elem", "style-src", "default-src"),
+            ("style-src-attr", "style-src", "default-src"),
         )
-        for context, fallback_chain in inline_fallbacks:
+        for fallback_chain in inline_fallbacks:
             selected = next(
                 (name for name in fallback_chain if name in directives),
                 None,
