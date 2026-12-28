@@ -12,9 +12,8 @@ import urllib.parse
 from typing import Any
 
 from .checks import assess_headers
-
-
-USER_AGENT = "WebGuard/0.1 (+https://01xrezasec.github.io/)"
+from ._version import USER_AGENT, VERSION
+from .scoring import calculate_score
 
 
 class ScanTimeoutError(TimeoutError):
@@ -26,26 +25,38 @@ class RequestTimeoutError(TimeoutError):
 
 
 def _validate_url(url: str) -> urllib.parse.SplitResult:
-    parsed = urllib.parse.urlsplit(url)
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError("URL must be a non-empty string.")
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Malformed target URL: {exc}") from exc
+
     if parsed.scheme.lower() not in {"http", "https"}:
         raise ValueError("Only http:// and https:// URLs are supported.")
-    if not parsed.hostname:
+    if not hostname:
         raise ValueError("The URL must include a hostname.")
-    if parsed.username or parsed.password:
+    if parsed.username is not None or parsed.password is not None:
         raise ValueError("URLs containing embedded credentials are not allowed.")
-    port = parsed.port
     if port is not None and not (1 <= port <= 65535):
         raise ValueError("Invalid port.")
+    if any(character.isspace() for character in hostname):
+        raise ValueError("The URL hostname must not contain whitespace.")
     return parsed
 
 
 def _validate_timeouts(timeout: float, total_timeout: float | None) -> None:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise ValueError("timeout must be a finite number greater than 0.")
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be a finite number greater than 0.")
-    if total_timeout is not None and (
-        not math.isfinite(total_timeout) or total_timeout <= 0
-    ):
-        raise ValueError("total_timeout must be a finite number greater than 0.")
+    if total_timeout is not None:
+        if isinstance(total_timeout, bool) or not isinstance(total_timeout, (int, float)):
+            raise ValueError("total_timeout must be a finite number greater than 0.")
+        if not math.isfinite(total_timeout) or total_timeout <= 0:
+            raise ValueError("total_timeout must be a finite number greater than 0.")
 
 
 def _remaining_timeout(timeout: float, deadline: float | None) -> float:
@@ -199,13 +210,22 @@ def _request(
             response = connection.getresponse()
             status = response.status
             headers = response.getheaders()
-            location = response.getheader("Location")
+            location_values = [
+                value for name, value in headers
+                if name.lower() == "location"
+            ]
+            if len(location_values) > 1:
+                raise ValueError(
+                    "Response contains multiple Location headers; redirect target is ambiguous."
+                )
+            location = location_values[0] if location_values else None
             return status, headers, location, addresses
         except TimeoutError as exc:
             if deadline is not None and time.monotonic() >= deadline:
                 raise ScanTimeoutError("Total scan timeout exceeded.") from exc
             raise RequestTimeoutError(
-                f"Socket operation exceeded the {timeout:g}-second per-operation timeout."
+                f"Socket operation exceeded its effective {operation_timeout:g}-second "
+                f"timeout (configured maximum: {timeout:g} seconds)."
             ) from exc
         finally:
             connection.close()
@@ -245,8 +265,12 @@ def scan(
     allow_private: bool = False,
 ) -> dict[str, Any]:
     _validate_timeouts(timeout, total_timeout)
+    if isinstance(max_redirects, bool) or not isinstance(max_redirects, int):
+        raise ValueError("max_redirects must be an integer.")
     if max_redirects < 0:
         raise ValueError("max_redirects must be zero or greater.")
+    if not isinstance(allow_private, bool):
+        raise ValueError("allow_private must be a boolean.")
 
     started = time.monotonic()
     deadline = started + total_timeout if total_timeout is not None else None
@@ -258,7 +282,9 @@ def scan(
     for hop in range(max_redirects + 1):
         _remaining_timeout(timeout, deadline)
         parsed = _validate_url(current)
-        canonical = urllib.parse.urlunsplit(parsed)
+        # URL fragments are not sent in HTTP requests and must not bypass
+        # redirect-loop detection by making the same resource look unique.
+        canonical = urllib.parse.urlunsplit(parsed._replace(fragment=""))
         if canonical in visited:
             raise ValueError("Redirect loop detected.")
         visited.add(canonical)
@@ -305,6 +331,26 @@ def scan(
         for item in raw_checks if item["status"] == "NOT_APPLICABLE"
     ]
 
+    downgrade_redirects = [
+        item for item in redirects
+        if urllib.parse.urlsplit(item["from"]).scheme.lower() == "https"
+        and urllib.parse.urlsplit(item["to"]).scheme.lower() == "http"
+    ]
+    if downgrade_redirects:
+        findings.append({
+            "id": "transport.https_downgrade",
+            "name": "HTTPS-to-HTTP redirect downgrade",
+            "severity": "MEDIUM",
+            "details": (
+                f"{len(downgrade_redirects)} redirect(s) downgrade from HTTPS to HTTP; "
+                "subsequent requests may expose traffic without TLS protection."
+            ),
+            "recommendation": (
+                "Keep redirect destinations on HTTPS and remove HTTP downgrade paths "
+                "unless there is a documented, controlled reason."
+            ),
+        })
+
     if is_https:
         passed_checks.extend([
             {
@@ -332,14 +378,12 @@ def scan(
             "details": "Not applicable because the final response used HTTP.",
         })
 
-    score_weights = {"HIGH": 15, "MEDIUM": 8, "LOW": 3, "INFO": 0}
-    deductions = sum(score_weights.get(item["severity"], 0) for item in findings)
-    score = max(0, 100 - deductions)
+    score = calculate_score(findings)
     elapsed = time.monotonic() - started
 
     return {
         "tool": "WebGuard",
-        "version": "0.2.0",
+        "version": VERSION,
         "target": url,
         "final_url": current,
         "status_code": status,
