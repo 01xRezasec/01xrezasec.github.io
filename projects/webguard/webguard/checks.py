@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
 
@@ -23,13 +24,14 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
             "No enforcing CSP header was observed.",
             "Define a restrictive policy based on the site's actual resources; avoid unsafe-inline and unsafe-eval where possible.")
     else:
-        weak_tokens = [token for token in ("'unsafe-inline'", "'unsafe-eval'", "*") if token in csp.lower()]
-        severity = "MEDIUM" if weak_tokens else "INFO"
-        detail = "CSP is present; directive quality was not fully evaluated."
+        weak_tokens = [
+            token for token in ("'unsafe-inline'", "'unsafe-eval'", "*")
+            if token in csp.lower()
+        ]
         if weak_tokens:
-            detail += " Potentially broad/unsafe token(s): " + ", ".join(weak_tokens) + "."
-        add("Content-Security-Policy", severity, detail,
-            "Review every directive against application behavior; consider nonces or hashes and a report-only rollout.")
+            add("Content-Security-Policy", "MEDIUM",
+                "CSP contains potentially broad/unsafe token(s): " + ", ".join(weak_tokens) + ".",
+                "Review every directive against application behavior; consider nonces or hashes and a report-only rollout.")
 
     if is_https:
         hsts = normalized.get("strict-transport-security")
@@ -38,9 +40,11 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
                 "HTTPS response did not include HSTS.",
                 "After confirming HTTPS works across the domain, consider max-age and carefully evaluate includeSubDomains.")
         else:
-            add("Strict-Transport-Security", "INFO",
-                "HSTS header is present; max-age and scope require policy review.",
-                "Verify max-age is appropriate and includeSubDomains/preload are used only when every affected host supports HTTPS.")
+            max_age = re.search(r"(?:^|;)\\s*max-age\\s*=\\s*(\\d+)\\s*(?:;|$)", hsts, re.IGNORECASE)
+            if not max_age or int(max_age.group(1)) == 0:
+                add("Strict-Transport-Security", "MEDIUM",
+                    "HSTS is present but does not contain a valid positive max-age directive.",
+                    "Set a positive max-age after confirming HTTPS works across the domain; carefully evaluate includeSubDomains and preload.")
     elif "strict-transport-security" in normalized:
         add("Strict-Transport-Security", "INFO",
             "HSTS was sent over HTTP and will be ignored by browsers.",
@@ -55,10 +59,6 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
         add("Clickjacking protection", "MEDIUM",
             "Neither X-Frame-Options nor CSP frame-ancestors was observed.",
             "Use CSP frame-ancestors; retain X-Frame-Options where legacy browser support is required.")
-    else:
-        add("Clickjacking protection", "INFO",
-            "A framing control was observed; its allowed origins were not validated.",
-            "Confirm the policy matches the intended embedding requirements.")
 
     referrer = normalized.get("referrer-policy", "").lower()
     if not referrer:
@@ -82,6 +82,7 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
                 "Consider minimizing version/product details in response headers.")
 
     if not findings:
-        add("Header review", "INFO", "No missing baseline headers were identified.",
+        add("Header review", "INFO", "No missing baseline headers or obvious weak header signals were identified.",
             "Manually review policy quality and application-specific requirements.")
+
     return findings
