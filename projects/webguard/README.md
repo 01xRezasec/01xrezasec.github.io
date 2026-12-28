@@ -24,12 +24,19 @@ WebGuard performs a **passive assessment** of an explicitly supplied HTTP(S) URL
 
 Header presence is not equivalent to a correct or effective policy. Findings are signals for analyst review, not proof of exploitability or security.
 
-## Time budgets
+## Time budgets and timeout errors
 
 WebGuard provides two independent limits:
 
-- `--timeout`: maximum socket-operation timeout, including connection/TLS establishment and response-header reads (default: 10 seconds).
+- `--timeout`: maximum socket-operation timeout, including TCP connection/TLS establishment and response-header reads (default: 10 seconds).
 - `--total-timeout`: overall monotonic time budget shared across address attempts and redirect hops (default: 30 seconds).
+
+Timeout failures are classified separately:
+
+- `RequestTimeoutError`: a socket operation exceeds its per-operation timeout while the overall scan budget remains.
+- `ScanTimeoutError`: the overall scan deadline expires. This takes precedence when both limits expire at effectively the same time.
+
+Before an HTTP request is sent, a connection timeout may be followed by an attempt to another already-validated IP address. The same overall deadline applies to every attempt. Once the HTTP request is sent, WebGuard does not retry another address, avoiding duplicate or ambiguous request execution.
 
 Example:
 
@@ -39,7 +46,7 @@ python main.py https://example.com --timeout 5 --total-timeout 15
 
 The overall deadline is checked before and after DNS resolution. Python's portable `socket.getaddrinfo()` API is a blocking system resolver call and does not expose a reliable per-call timeout; consequently, the deadline cannot forcibly interrupt a resolver that stalls. If DNS returns after the budget expires, WebGuard aborts before opening a network connection. This limitation is explicit rather than presenting the deadline as a hard wall-clock guarantee over the operating-system resolver.
 
-A completed scan includes elapsed time and configured budgets in JSON output and the terminal summary. An expired overall budget raises a distinct `ScanTimeoutError`.
+A completed scan includes elapsed time and configured budgets in JSON output and the terminal summary.
 
 ## Requirements
 
