@@ -299,6 +299,37 @@ class DestinationSafetyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-public address"):
             _check_destination("mixed.example", allow_private=False)
 
+    @patch(
+        "webguard.scanner.socket.getaddrinfo",
+        return_value=[
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("::ffff:127.0.0.1", 0, 0, 0))
+        ],
+    )
+    def test_blocks_ipv4_mapped_ipv6_loopback_by_default(self, _mock_dns):
+        with self.assertRaisesRegex(ValueError, "non-public address"):
+            _check_destination("mapped-loopback.example", allow_private=False)
+
+    @patch(
+        "webguard.scanner.socket.getaddrinfo",
+        return_value=[
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("fe80::1%eth0", 0, 0, 0))
+        ],
+    )
+    def test_blocks_ipv6_link_local_with_zone_id_by_default(self, _mock_dns):
+        with self.assertRaisesRegex(ValueError, "non-public address"):
+            _check_destination("link-local.example", allow_private=False)
+
+    @patch(
+        "webguard.scanner.socket.getaddrinfo",
+        return_value=[
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2606:4700:4700::1111", 0, 0, 0)),
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("fd00::1", 0, 0, 0)),
+        ],
+    )
+    def test_rejects_mixed_public_and_private_ipv6_dns_answers(self, _mock_dns):
+        with self.assertRaisesRegex(ValueError, "non-public address"):
+            _check_destination("mixed-ipv6.example", allow_private=False)
+
 
 class PinnedConnectionTests(unittest.TestCase):
     def test_http_connection_uses_pinned_ip_not_hostname(self):
