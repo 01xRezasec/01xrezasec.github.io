@@ -72,6 +72,19 @@ class HeaderChecksTests(unittest.TestCase):
         names = self.finding_names({"Content-Security-Policy": policy})
         self.assertIn("Clickjacking protection", names)
 
+    def test_hsts_max_age_allows_legal_whitespace(self):
+        findings = assess_headers(
+            {"Strict-Transport-Security": "max-age = 31536000"}, True
+        )
+        names = {item["name"] for item in findings}
+        self.assertNotIn("Strict-Transport-Security", names)
+
+    def test_hsts_zero_or_malformed_max_age_is_reported(self):
+        for value in ("max-age=0", "max-age=abc", "includeSubDomains"):
+            with self.subTest(value=value):
+                names = self.finding_names({"Strict-Transport-Security": value})
+                self.assertIn("Strict-Transport-Security", names)
+
     def test_legacy_xss_header_is_not_required(self):
         names = self.finding_names({"X-XSS-Protection": "1; mode=block"})
         self.assertNotIn("X-XSS-Protection", names)
