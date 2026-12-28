@@ -161,6 +161,27 @@ class ConnectionFallbackTests(unittest.TestCase):
         connection.request.assert_not_called()
         connection.close.assert_called_once()
 
+    @patch("webguard.scanner._PinnedHTTPConnection")
+    @patch("webguard.scanner._check_destination", return_value=["93.184.216.34"])
+    def test_rejects_ambiguous_multiple_location_headers(
+        self, _mock_check, mock_connection
+    ):
+        connection = MagicMock()
+        response = MagicMock()
+        response.status = 302
+        response.getheaders.return_value = [
+            ("Location", "https://one.example/"),
+            ("Location", "https://two.example/"),
+        ]
+        connection.getresponse.return_value = response
+        mock_connection.return_value = connection
+
+        with self.assertRaisesRegex(ValueError, "multiple Location headers"):
+            _request("http://example.test/", 4, False)
+
+        connection.request.assert_called_once()
+        connection.close.assert_called_once()
+
 
 class URLValidationTests(unittest.TestCase):
     def test_accepts_http_and_https(self):
