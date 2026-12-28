@@ -15,15 +15,17 @@ _KNOWN_CSP_DIRECTIVES = {
     "default-src", "fenced-frame-src", "font-src", "form-action",
     "frame-ancestors", "frame-src", "img-src", "manifest-src", "media-src",
     "navigate-to", "object-src", "plugin-types", "prefetch-src", "referrer",
-    "report-to", "report-uri", "sandbox", "script-src", "script-src-attr",
-    "script-src-elem", "style-src", "style-src-attr", "style-src-elem",
-    "trusted-types", "upgrade-insecure-requests", "webrtc", "worker-src",
+    "report-to", "report-uri", "require-sri-for", "require-trusted-types-for",
+    "sandbox", "script-src", "script-src-attr", "script-src-elem", "style-src",
+    "style-src-attr", "style-src-elem", "trusted-types",
+    "upgrade-insecure-requests", "webrtc", "worker-src",
 }
 _SOURCE_LIST_DIRECTIVES = {
-    "child-src", "connect-src", "default-src", "font-src", "frame-src",
-    "img-src", "manifest-src", "media-src", "object-src", "prefetch-src",
-    "script-src", "script-src-elem", "script-src-attr", "style-src",
-    "style-src-elem", "style-src-attr", "worker-src",
+    "base-uri", "child-src", "connect-src", "default-src", "font-src",
+    "form-action", "frame-ancestors", "frame-src", "img-src", "manifest-src",
+    "media-src", "navigate-to", "object-src", "prefetch-src", "script-src",
+    "script-src-elem", "script-src-attr", "style-src", "style-src-elem",
+    "style-src-attr", "worker-src",
 }
 _INLINE_KEYWORD_DIRECTIVES = {
     "script-src", "script-src-elem", "script-src-attr",
@@ -89,36 +91,55 @@ def _has_nonempty_frame_ancestors(policies: Sequence[str]) -> bool:
 
 
 def _csp_weak_tokens(policies: Sequence[str]) -> list[str]:
-    """Find selected risky source-list keywords with nonce/hash exceptions."""
+    """Find selected risky source-list keywords using CSP fallback chains."""
     found: set[str] = set()
     for policy in policies:
-        for directive, sources in _parse_csp_policy(policy).items():
-            if directive not in _SOURCE_LIST_DIRECTIVES:
-                continue
-            lowered = {source.lower() for source in sources}
-            if "*" in lowered:
+        directives = _parse_csp_policy(policy)
+
+        for directive in _SOURCE_LIST_DIRECTIVES:
+            if "*" in {source.lower() for source in directives.get(directive, [])}:
                 found.add("*")
-            if (
-                directive in _INLINE_KEYWORD_DIRECTIVES
-                and "'unsafe-inline'" in lowered
-            ):
-                has_nonce_or_hash = (
-                    directive in _NONCE_HASH_DIRECTIVES
-                    and any(
-                        source.startswith("'nonce-")
-                        or re.fullmatch(r"'sha(?:256|384|512)-[^']+'", source)
-                        for source in lowered
-                    )
+
+        inline_fallbacks = (
+            ("script-src-elem", ("script-src-elem", "script-src", "default-src")),
+            ("script-src-attr", ("script-src-attr", "script-src", "default-src")),
+            ("style-src-elem", ("style-src-elem", "style-src", "default-src")),
+            ("style-src-attr", ("style-src-attr", "style-src", "default-src")),
+        )
+        for context, fallback_chain in inline_fallbacks:
+            selected = next(
+                (name for name in fallback_chain if name in directives),
+                None,
+            )
+            if selected is None:
+                continue
+            sources = {source.lower() for source in directives[selected]}
+            if "'unsafe-inline'" not in sources:
+                continue
+            has_nonce_or_hash = (
+                selected in _NONCE_HASH_DIRECTIVES
+                and any(
+                    source.startswith("'nonce-")
+                    or re.fullmatch(r"'sha(?:256|384|512)-[^']+'", source)
+                    for source in sources
                 )
-                if not has_nonce_or_hash:
-                    found.add("'unsafe-inline'")
-            if directive == "script-src" and "'unsafe-eval'" in lowered:
-                found.add("'unsafe-eval'")
+            )
+            if not has_nonce_or_hash:
+                found.add("'unsafe-inline'")
+
+        script_policy = next(
+            (name for name in ("script-src", "default-src") if name in directives),
+            None,
+        )
+        if script_policy and "'unsafe-eval'" in {
+            source.lower() for source in directives[script_policy]
+        }:
+            found.add("'unsafe-eval'")
+
     return [
         token for token in ("'unsafe-inline'", "'unsafe-eval'", "*")
         if token in found
     ]
-
 
 def _has_valid_x_frame_options(values: Sequence[str]) -> bool:
     """Accept exactly one interoperable X-Frame-Options field value."""
