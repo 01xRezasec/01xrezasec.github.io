@@ -86,6 +86,7 @@ A completed scan includes elapsed time and configured budgets in JSON output and
 ## Run
 
 \`\`\`bash
+python main.py --version
 python main.py https://example.com
 python main.py https://example.com --format json --output report.json
 python main.py https://example.com --format html --output report.html
