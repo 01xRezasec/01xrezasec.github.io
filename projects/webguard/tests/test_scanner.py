@@ -11,6 +11,8 @@ from webguard.scanner import (
     _check_destination,
     _request,
     _validate_url,
+    _validate_timeouts,
+    scan,
 )
 
 
@@ -177,6 +179,32 @@ class URLValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _validate_url("https://example.com:99999")
 
+    def test_accepts_ipv6_literal_url(self):
+        parsed = _validate_url("https://[2001:4860:4860::8888]/")
+        self.assertEqual(parsed.hostname, "2001:4860:4860::8888")
+
+    def test_rejects_malformed_ipv6_url(self):
+        with self.assertRaisesRegex(ValueError, "Malformed target URL"):
+            _validate_url("https://[2001:db8::1")
+
+    def test_rejects_empty_embedded_userinfo(self):
+        with self.assertRaisesRegex(ValueError, "embedded credentials"):
+            _validate_url("https://@example.com/")
+
+    def test_rejects_hostname_whitespace(self):
+        with self.assertRaisesRegex(ValueError, "whitespace"):
+            _validate_url("https://bad host.example/")
+
+    def test_timeout_validation_rejects_booleans_and_non_numbers(self):
+        for value in (True, "5", None):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    _validate_timeouts(value, None)
+
+    def test_scan_rejects_boolean_redirect_limit_before_network_access(self):
+        with self.assertRaisesRegex(ValueError, "must be an integer"):
+            scan("https://example.test/", max_redirects=True)
+
 
 class DestinationSafetyTests(unittest.TestCase):
     @patch("webguard.scanner.socket.getaddrinfo", return_value=addrinfo("127.0.0.1"))
@@ -210,6 +238,14 @@ class DestinationSafetyTests(unittest.TestCase):
     def test_rejects_empty_dns_response(self, _mock_dns):
         with self.assertRaisesRegex(OSError, "No IP addresses resolved"):
             _check_destination("empty.example", allow_private=False)
+
+    @patch(
+        "webguard.scanner.socket.getaddrinfo",
+        return_value=addrinfo("93.184.216.34") + addrinfo("10.0.0.8"),
+    )
+    def test_rejects_mixed_public_and_private_dns_answers(self, _mock_dns):
+        with self.assertRaisesRegex(ValueError, "non-public address"):
+            _check_destination("mixed.example", allow_private=False)
 
 
 class PinnedConnectionTests(unittest.TestCase):
