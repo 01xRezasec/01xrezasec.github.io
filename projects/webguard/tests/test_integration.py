@@ -55,7 +55,11 @@ class HTTPTestHandler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Length", "2")
         self.end_headers()
-        self.wfile.write(b"OK")
+        try:
+            self.wfile.write(b"OK")
+        except (BrokenPipeError, ConnectionResetError):
+            # Expected when WebGuard closes a timed-out test connection.
+            pass
 
     def log_message(self, _format, *_args):
         pass
@@ -153,7 +157,7 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-public address"):
             scan(f"{self.base_url}/secure")
 
-    def test_total_deadline_covers_multiple_redirect_hops(self):
+    def test_total_deadline_covers_slow_response(self):
         with self.assertRaises(ScanTimeoutError):
             scan(
                 f"{self.base_url}/delay/0.20",
