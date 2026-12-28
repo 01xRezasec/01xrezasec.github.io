@@ -48,6 +48,62 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _render_text(result: dict) -> str:
+    lines = [result["summary"], "", "PASSED CHECKS"]
+    if result["passed_checks"]:
+        lines.extend(
+            f"[PASS] {item['name']}: {item['details']}"
+            for item in result["passed_checks"]
+        )
+    else:
+        lines.append("No passed checks recorded.")
+
+    lines.extend(["", "SECURITY FINDINGS"])
+    if result["findings"]:
+        lines.extend(
+            f"[{item['severity']}] {item['name']}: {item['details']}"
+            for item in result["findings"]
+        )
+    else:
+        lines.append("No findings recorded.")
+
+    lines.extend(["", "INFORMATIONAL OBSERVATIONS"])
+    if result["informational_observations"]:
+        lines.extend(
+            f"[INFO] {item['name']}: {item['details']}"
+            for item in result["informational_observations"]
+        )
+    else:
+        lines.append("None.")
+
+    lines.extend(["", "NOT APPLICABLE"])
+    if result["not_applicable_checks"]:
+        lines.extend(
+            f"[N/A] {item['name']}: {item['details']}"
+            for item in result["not_applicable_checks"]
+        )
+    else:
+        lines.append("None.")
+
+    timing = result["timing"]
+    total_budget = (
+        f"{timing['total_timeout_seconds']:.1f}s"
+        if timing["total_timeout_seconds"] is not None
+        else "not configured"
+    )
+    lines.extend([
+        "",
+        (
+            f"Elapsed: {timing['elapsed_seconds']:.3f}s | "
+            f"Per-operation timeout: {timing['request_timeout_seconds']:.1f}s | "
+            f"Total budget: {total_budget}"
+        ),
+        "",
+        result["disclaimer"],
+    ])
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     args = build_parser().parse_args()
     if not math.isfinite(args.timeout) or args.timeout <= 0 or args.timeout > 60:
@@ -93,18 +149,7 @@ def main() -> int:
     elif args.format == "html":
         output = render_html(result)
     else:
-        output = result["summary"] + "\n\n"
-        output += "\n".join(
-            f"[{item['severity']}] {item['name']}: {item['details']}"
-            for item in result["findings"]
-        )
-        output += "\n\n"
-        timing = result["timing"]
-        output += (
-            f"Elapsed: {timing['elapsed_seconds']:.3f}s | "
-            f"Per-operation timeout: {timing['request_timeout_seconds']:.1f}s | "
-            f"Total budget: {timing['total_timeout_seconds']:.1f}s\n"
-        )
+        output = _render_text(result)
 
     if args.output:
         Path(args.output).write_text(output, encoding="utf-8")
