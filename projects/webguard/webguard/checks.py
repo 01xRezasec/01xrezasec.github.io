@@ -65,7 +65,7 @@ def assess_headers(headers: Mapping[str, str], is_https: bool) -> list[dict[str,
                 "HTTPS response did not include HSTS.",
                 "After confirming HTTPS works across the domain, consider max-age and carefully evaluate includeSubDomains.")
         else:
-            max_age = re.search(r"(?:^|;)\\s*max-age\\s*=\\s*(\\d+)\\s*(?:;|$)", hsts, re.IGNORECASE)
+            max_age = re.search(r"(?:^|;)\s*max-age\s*=\s*(\d+)\s*(?:;|$)", hsts, re.IGNORECASE)
             if not max_age or int(max_age.group(1)) == 0:
                 add("Strict-Transport-Security", "MEDIUM",
                     "HSTS is present but does not contain a valid positive max-age directive.",
