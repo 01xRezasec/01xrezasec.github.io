@@ -20,6 +20,8 @@ _KNOWN_CSP_DIRECTIVES = {
     "style-src-attr", "style-src-elem", "trusted-types",
     "upgrade-insecure-requests", "webrtc", "worker-src",
 }
+# Reporting directives do not enforce restrictions on the protected resource.
+_ENFORCING_CSP_DIRECTIVES = _KNOWN_CSP_DIRECTIVES - {"report-to", "report-uri"}
 _SOURCE_LIST_DIRECTIVES = {
     "base-uri", "child-src", "connect-src", "default-src", "font-src",
     "form-action", "frame-ancestors", "frame-src", "img-src", "manifest-src",
@@ -74,7 +76,10 @@ def _parse_csp_policy(policy: str) -> dict[str, list[str]]:
 
 def _has_structural_csp_policy(policies: Sequence[str]) -> bool:
     """Return whether at least one field contains a syntactically named directive."""
-    return any(_parse_csp_policy(policy) for policy in policies)
+    return any(
+        _ENFORCING_CSP_DIRECTIVES.intersection(_parse_csp_policy(policy))
+        for policy in policies
+    )
 
 
 def _has_nonempty_frame_ancestors(policies: Sequence[str]) -> bool:
@@ -215,7 +220,7 @@ def assess_headers(headers: HeaderInput, is_https: bool) -> list[dict[str, str]]
     elif not _has_structural_csp_policy(csp_policies):
         checks.append(_check(
             "header.csp", "Content-Security-Policy", "FAIL", "HIGH",
-            "CSP field(s) were present, but no non-empty directive with a valid directive name was observed.",
+            "CSP field(s) were present, but no non-empty enforcing directive was observed.",
             "Provide at least one valid enforcing CSP directive and verify the policy against application behavior.",
         ))
     else:
@@ -229,7 +234,7 @@ def assess_headers(headers: HeaderInput, is_https: bool) -> list[dict[str, str]]
         else:
             checks.append(_check(
                 "header.csp", "Content-Security-Policy", "PASS", "NONE",
-                "At least one enforcing CSP directive was observed; the selected source-list token heuristic found no flagged keyword. Policy effectiveness and full CSP syntax were not validated.",
+                "At least one recognized enforcing CSP directive was observed; reporting directives alone do not qualify. The selected source-list token heuristic found no flagged keyword. Policy effectiveness and full CSP syntax were not validated.",
             ))
 
     if is_https:
