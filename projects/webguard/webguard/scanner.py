@@ -101,6 +101,13 @@ def _request(
     parsed = _validate_url(url)
     hostname = parsed.hostname or ""
     addresses = _check_destination(hostname, allow_private)
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    is_https = parsed.scheme.lower() == "https"
+    tls_context = ssl.create_default_context() if is_https else None
+
+    path = urllib.parse.quote(
+        parsed.path or "/",
+        safe="/%:@!    addresses = _check_destination(hostname, allow_private)
     address = addresses[0]
     port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
 
@@ -135,7 +142,93 @@ def _request(
         location = response.getheader("Location")
         return status, headers, location, addresses
     finally:
-        connection.close()
+        connection.close()'()*+,;=-._~",
+    )
+    if parsed.query:
+        path += "?" + urllib.parse.quote(
+            parsed.query,
+            safe="/?%:@!    addresses = _check_destination(hostname, allow_private)
+    address = addresses[0]
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+
+    # Keep the original hostname for the HTTP Host header and TLS verification,
+    # but connect the TCP socket only to the IP address validated above.
+    if parsed.scheme.lower() == "https":
+        connection = _PinnedHTTPSConnection(
+            hostname, port, address, timeout, ssl.create_default_context()
+        )
+    else:
+        connection = _PinnedHTTPConnection(hostname, port, address, timeout)
+
+    path = urllib.parse.quote(
+        parsed.path or "/",
+        safe="/%:@!$&'()*+,;=-._~",
+    )
+    if parsed.query:
+        path += "?" + urllib.parse.quote(
+            parsed.query,
+            safe="/?%:@!$&'()*+,;=-._~",
+        )
+
+    try:
+        connection.request(
+            "GET",
+            path,
+            headers={"User-Agent": USER_AGENT, "Accept": "*/*", "Connection": "close"},
+        )
+        response = connection.getresponse()
+        status = response.status
+        headers = {key: value for key, value in response.getheaders()}
+        location = response.getheader("Location")
+        return status, headers, location, addresses
+    finally:
+        connection.close()'()*+,;=-._~",
+        )
+
+    connection_errors: list[str] = []
+    for address in addresses:
+        # Every candidate was checked before this loop. Connect explicitly so
+        # fallback happens only on TCP/TLS connection failure, never after the
+        # HTTP request has been sent.
+        if is_https:
+            connection = _PinnedHTTPSConnection(
+                hostname, port, address, timeout, tls_context
+            )
+        else:
+            connection = _PinnedHTTPConnection(hostname, port, address, timeout)
+
+        try:
+            connection.connect()
+        except ssl.SSLCertVerificationError:
+            connection.close()
+            raise
+        except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
+            connection_errors.append(f"{address}: {exc}")
+            connection.close()
+            continue
+
+        try:
+            connection.request(
+                "GET",
+                path,
+                headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept": "*/*",
+                    "Connection": "close",
+                },
+            )
+            response = connection.getresponse()
+            status = response.status
+            headers = {key: value for key, value in response.getheaders()}
+            location = response.getheader("Location")
+            return status, headers, location, addresses
+        finally:
+            connection.close()
+
+    details = "; ".join(connection_errors)
+    raise OSError(
+        f"Could not connect to any validated address for {hostname}. {details}"
+    )
 
 
 def scan(
