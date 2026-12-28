@@ -1,6 +1,8 @@
 # WebGuard
 
-A lightweight, defensive HTTP/TLS configuration scanner by ScaryNet.
+A defensive HTTP/TLS configuration scanner by ScaryNet.
+
+The engineering branch currently targets **WebGuard 0.3.0**. It is not a stable release until the full regression suite and manual verification have passed.
 
 WebGuard performs a **passive assessment** of an explicitly supplied HTTP(S) URL. It inspects response security headers and transport behavior, follows a bounded redirect chain, and produces terminal, JSON, or standalone HTML output.
 
@@ -25,7 +27,7 @@ The result is separated into \`passed_checks\`, \`findings\`, \`informational_ob
 
 Header coverage:
 
-- All received enforcing Content-Security-Policy field lines, parsed independently for selected source-list keyword indicators.
+- All received enforcing Content-Security-Policy field lines, parsed independently for selected source-list keyword indicators. Empty fields and fields containing no recognized directive do not count as a successful policy observation. The heuristic accounts for nonce/hash sources when interpreting 'unsafe-inline' in script/style element directives, but does not implement the complete CSP grammar.
 - Strict-Transport-Security on HTTPS responses only.
 - X-Content-Type-Options.
 - Clickjacking protection through recognized X-Frame-Options values (DENY or SAMEORIGIN) or a structurally present, non-empty CSP frame-ancestors directive.
@@ -38,15 +40,19 @@ Transport outcomes:
 - An HTTP response is recorded as an informational observation because the connection does not provide TLS transport confidentiality or server authentication.
 - TLS certificate validation is marked not applicable for an HTTP final response.
 
-Repeated response header fields are preserved for assessment. Multiple enforcing CSP policies are analyzed independently because browsers enforce each policy; duplicate directives inside one policy use the first occurrence. The focused CSP parser recognizes exact source-list tokens in relevant directives, but it is not a complete CSP grammar or source-expression validator. A CSP pass means only that a policy was observed and the selected token heuristic did not identify its limited indicators. It does not prove that the policy is restrictive or effective.
+Repeated response header fields are preserved for assessment. Multiple enforcing CSP policies are analyzed independently because browsers enforce each policy; duplicate directives inside one policy use the first occurrence. Unknown directive names are ignored for the purpose of deciding whether a meaningful directive was observed. The focused CSP parser recognizes selected source-list tokens, but it is not a complete CSP grammar or source-expression validator. A CSP pass means only that at least one recognized directive was observed and the selected token heuristic did not identify its limited indicators. It does not prove that the policy is restrictive or effective.
 
-A Permissions-Policy pass means the header was observed; directive syntax and effective browser behavior are not fully validated. A clickjacking pass means a recognized X-Frame-Options value or a non-empty frame-ancestors directive was structurally observed; the suitability of the ancestor allowlist is not evaluated. HSTS pass confirms one observed field with a positive max-age; it does not validate domain-wide deployment or preload eligibility.
+The selected 'unsafe-inline' heuristic does not flag script/style element directives when a nonce or supported hash source is also present in that same directive, because browsers ignore 'unsafe-inline' in that context. Attribute directives are treated separately. This remains a focused heuristic, not a full browser-equivalent CSP evaluator.
+
+A Permissions-Policy pass means the header was observed; directive syntax and effective browser behavior are not fully validated. A clickjacking pass means a recognized X-Frame-Options value or a non-empty frame-ancestors directive was structurally observed; the suitability of the ancestor allowlist is not evaluated. HSTS pass confirms one observed field with exactly one positive max-age directive and no duplicate or malformed includeSubDomains/preload flags. Unknown extension directives are not interpreted. The check does not validate domain-wide deployment or preload eligibility.
 
 Findings are signals for analyst review, not proof of exploitability or security. A PASS is not a claim that the entire control or application is secure.
 
 ## Score
 
-The score starts at 100 and subtracts 15 for each HIGH finding, 8 for each MEDIUM finding, and 3 for each LOW finding; INFO findings do not reduce it. The result is floored at zero. Passed checks and not-applicable checks do not change the score. This is a simple prioritization heuristic, not a probability, compliance rating, or guarantee of security.
+The score calculation is implemented independently in webguard/scoring.py. It starts at 100 and subtracts 15 for each HIGH finding, 8 for each MEDIUM finding, and 3 for each LOW finding; INFO findings do not reduce it. The result is floored at zero. Unknown severities are rejected instead of silently receiving a zero deduction. Passed checks and not-applicable checks do not change the score. This is a simple prioritization heuristic, not a probability, compliance rating, or guarantee of security.
+
+An HTTPS-to-HTTP redirect downgrade is recorded as a MEDIUM finding. WebGuard still follows the redirect so the final destination can be assessed, but the downgrade is made explicit in the report.
 
 ## Time budgets and timeout errors
 
@@ -101,6 +107,8 @@ For an isolated local lab that you control, use \`--allow-private\`. Never use t
 ## Known scope limits
 
 - No DNS hard-cancellation; see Time budgets.
+- The scanner detects HTTPS-to-HTTP redirect downgrades but does not block them automatically.
+- The score is a prioritization heuristic and is not calibrated against real-world compromise outcomes.
 - No crawling, JavaScript analysis, authenticated testing, API fuzzing, or active exploitation.
 - TLS protocol/cipher enumeration is outside the current scope.
 - CSP effectiveness, HSTS deployment quality, and application-specific policy behavior require contextual review.
