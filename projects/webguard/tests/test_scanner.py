@@ -1,10 +1,15 @@
 import socket
 import ssl
 import unittest
-import urllib.request
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from webguard.scanner import _build_opener, _check_destination, _validate_url
+from webguard.scanner import (
+    _PinnedHTTPConnection,
+    _PinnedHTTPSConnection,
+    _check_destination,
+    _request,
+    _validate_url,
+)
 
 
 def addrinfo(address):
@@ -60,17 +65,42 @@ class DestinationSafetyTests(unittest.TestCase):
             _check_destination("empty.example", allow_private=False)
 
 
-class OpenerSafetyTests(unittest.TestCase):
-    @patch.dict("os.environ", {"HTTP_PROXY": "http://127.0.0.1:8888",
-                               "HTTPS_PROXY": "http://127.0.0.1:8888",
-                               "ALL_PROXY": "http://127.0.0.1:8888"})
-    def test_proxy_environment_is_not_used(self):
-        opener = _build_opener(ssl.create_default_context())
-        proxy_handlers = [
-            handler for handler in opener.handlers
-            if isinstance(handler, urllib.request.ProxyHandler)
-        ]
-        self.assertTrue(
-            all(handler.proxies == {} for handler in proxy_handlers),
-            "The opener must not use proxies from the environment.",
+class PinnedConnectionTests(unittest.TestCase):
+    def test_http_connection_uses_pinned_ip_not_hostname(self):
+        connection = _PinnedHTTPConnection(
+            "example.test", 80, "93.184.216.34", 3
         )
+        self.assertEqual(connection.host, "example.test")
+        self.assertEqual(connection._pinned_address, "93.184.216.34")
+
+    def test_https_connection_retains_hostname_for_tls(self):
+        context = ssl.create_default_context()
+        connection = _PinnedHTTPSConnection(
+            "example.test", 443, "93.184.216.34", 3, context
+        )
+        self.assertEqual(connection.host, "example.test")
+        self.assertEqual(connection._pinned_address, "93.184.216.34")
+        self.assertIs(connection._context, context)
+
+    @patch("webguard.scanner._PinnedHTTPConnection")
+    @patch("webguard.scanner._check_destination", return_value=["93.184.216.34"])
+    def test_request_connects_to_validated_ip_without_second_dns_lookup(
+        self, _mock_check, mock_connection
+    ):
+        fake = MagicMock()
+        fake.getresponse.return_value.status = 200
+        fake.getresponse.return_value.getheaders.return_value = [
+            ("Content-Type", "text/html")
+        ]
+        fake.getresponse.return_value.getheader.return_value = None
+        mock_connection.return_value = fake
+
+        result = _request("http://example.test/path", 4, False)
+
+        mock_connection.assert_called_once_with(
+            "example.test", 80, "93.184.216.34", 4
+        )
+        fake.request.assert_called_once()
+        self.assertEqual(result[0], 200)
+        self.assertEqual(result[3], ["93.184.216.34"])
+        fake.close.assert_called_once()
