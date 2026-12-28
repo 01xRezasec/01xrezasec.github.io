@@ -189,9 +189,60 @@ class HeaderChecksTests(unittest.TestCase):
             outcomes({})["header.server_disclosure"]["status"], "PASS"
         )
 
-    def test_legacy_xss_header_is_not_required(self):
-        checks = outcomes({"X-XSS-Protection": "1; mode=block"})
-        self.assertNotIn("header.x_xss_protection", checks)
+    def test_empty_or_unrecognized_csp_does_not_pass(self):
+        for value in ("", " ; ; ", "@@@ 'self'", "made-up-directive value"):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    outcomes({"Content-Security-Policy": value})["header.csp"]["status"],
+                    "FAIL",
+                )
+
+    def test_unsafe_inline_is_ignored_when_script_nonce_or_hash_is_present(self):
+        policies = (
+            "script-src 'self' 'unsafe-inline' 'nonce-r4nd0m'",
+            "script-src 'self' 'unsafe-inline' 'sha256-AbCdEf=='",
+        )
+        for policy in policies:
+            with self.subTest(policy=policy):
+                self.assertEqual(
+                    outcomes({"Content-Security-Policy": policy})["header.csp"]["status"],
+                    "PASS",
+                )
+
+    def test_unsafe_inline_in_attribute_directive_remains_flagged(self):
+        check = outcomes({
+            "Content-Security-Policy": "script-src-attr 'unsafe-inline' 'nonce-r4nd0m'"
+        })["header.csp"]
+        self.assertEqual(check["status"], "FAIL")
+        self.assertIn("'unsafe-inline'", check["evidence"])
+
+    def test_hsts_duplicate_max_age_is_rejected_in_either_order(self):
+        for value in (
+            "max-age=31536000; max-age=0",
+            "max-age=0; max-age=31536000",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    outcomes({"Strict-Transport-Security": value})["header.hsts"]["status"],
+                    "FAIL",
+                )
+
+    def test_hsts_duplicate_or_malformed_flags_are_rejected(self):
+        for value in (
+            "max-age=31536000; includeSubDomains; includeSubDomains",
+            "max-age=31536000; preload=true",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    outcomes({"Strict-Transport-Security": value})["header.hsts"]["status"],
+                    "FAIL",
+                )
+
+    def test_hsts_unknown_extension_directive_does_not_invalidate_max_age(self):
+        check = outcomes({
+            "Strict-Transport-Security": "max-age=31536000; future-directive=value"
+        })["header.hsts"]
+        self.assertEqual(check["status"], "PASS")
 
 
 class HTMLReportTests(unittest.TestCase):
@@ -274,6 +325,39 @@ class HTMLReportTests(unittest.TestCase):
         self.assertIn("No passed checks recorded.", report)
         self.assertIn("No findings recorded.", report)
         self.assertIn("Not configured", report)
+
+    def test_html_report_rejects_unknown_finding_severity(self):
+        result = report_fixture(findings=[{
+            "id": "bad", "severity": "CRITICAL?", "name": "Finding",
+            "details": "Evidence", "recommendation": "Fix it",
+        }])
+        with self.assertRaisesRegex(ValueError, "severity"):
+            render_html(result)
+
+    def test_html_report_rejects_non_redirect_status(self):
+        result = report_fixture(redirects=[{
+            "status": 200, "from": "https://example.test/",
+            "to": "https://other.test/",
+        }])
+        with self.assertRaisesRegex(ValueError, "redirect status"):
+            render_html(result)
+
+    def test_html_report_rejects_invalid_redirect_url_and_ip(self):
+        bad_redirect = report_fixture(redirects=[{
+            "status": 302, "from": "javascript:alert(1)",
+            "to": "https://example.test/",
+        }])
+        with self.assertRaisesRegex(ValueError, "absolute HTTP"):
+            render_html(bad_redirect)
+
+        bad_ip = report_fixture(resolved_addresses=["not-an-ip"])
+        with self.assertRaisesRegex(ValueError, "valid IP"):
+            render_html(bad_ip)
+
+    def test_empty_not_applicable_group_renders_none_without_fake_table_row(self):
+        report = render_html(report_fixture(not_applicable_checks=[]))
+        self.assertIn("<h2>Not Applicable</h2><p>None.</p>", report)
+        self.assertNotIn("No not-applicable checks recorded.", report)
 
 
 if __name__ == "__main__":
