@@ -20,11 +20,18 @@ _INLINE_KEYWORD_DIRECTIVES = {
     "script-src", "script-src-elem", "script-src-attr",
     "style-src", "style-src-elem", "style-src-attr",
 }
+_NONCE_HASH_DIRECTIVES = {
+    "script-src", "script-src-elem", "style-src", "style-src-elem",
+}
 _REFERRER_POLICIES = {
     "no-referrer", "no-referrer-when-downgrade", "origin",
     "origin-when-cross-origin", "same-origin", "strict-origin",
     "strict-origin-when-cross-origin", "unsafe-url",
 }
+_CSP_DIRECTIVE_NAME = re.compile(r"^[a-z][a-z0-9-]*$", re.IGNORECASE)
+_HSTS_DIRECTIVE = re.compile(
+    r"^\s*([!#$%&'*+.^_|~0-9A-Za-z-]+)\s*(?:=\s*(.*?)\s*)?$"
+)
 
 
 def _normalize_headers(headers: HeaderInput) -> dict[str, list[str]]:
@@ -37,7 +44,7 @@ def _normalize_headers(headers: HeaderInput) -> dict[str, list[str]]:
 
 
 def _parse_csp_policy(policy: str) -> dict[str, list[str]]:
-    """Parse directive names and token lists; first duplicate directive wins.
+    """Parse directive names and token lists; the first duplicate wins.
 
     This is a focused structural parser, not a complete CSP grammar or
     source-expression validator.
@@ -48,13 +55,20 @@ def _parse_csp_policy(policy: str) -> dict[str, list[str]]:
         if not parts:
             continue
         name = parts[0].lower()
+        if not _CSP_DIRECTIVE_NAME.fullmatch(name):
+            continue
         if name not in directives:
             directives[name] = parts[1:]
     return directives
 
 
+def _has_structural_csp_policy(policies: Sequence[str]) -> bool:
+    """Return whether at least one field contains a syntactically named directive."""
+    return any(_parse_csp_policy(policy) for policy in policies)
+
+
 def _has_valid_frame_ancestors(policies: Sequence[str]) -> bool:
-    """Return whether any enforcing policy has a non-empty frame-ancestors."""
+    """Detect a non-empty frame-ancestors source list, without claiming full validation."""
     for policy in policies:
         directives = _parse_csp_policy(policy)
         if directives.get("frame-ancestors"):
@@ -63,7 +77,7 @@ def _has_valid_frame_ancestors(policies: Sequence[str]) -> bool:
 
 
 def _csp_weak_tokens(policies: Sequence[str]) -> list[str]:
-    """Find exact risky source-list keywords in relevant CSP directives."""
+    """Find selected risky source-list keywords with nonce/hash exceptions."""
     found: set[str] = set()
     for policy in policies:
         for directive, sources in _parse_csp_policy(policy).items():
@@ -72,11 +86,26 @@ def _csp_weak_tokens(policies: Sequence[str]) -> list[str]:
             lowered = {source.lower() for source in sources}
             if "*" in lowered:
                 found.add("*")
-            if directive in _INLINE_KEYWORD_DIRECTIVES and "'unsafe-inline'" in lowered:
-                found.add("'unsafe-inline'")
+            if (
+                directive in _INLINE_KEYWORD_DIRECTIVES
+                and "'unsafe-inline'" in lowered
+            ):
+                has_nonce_or_hash = (
+                    directive in _NONCE_HASH_DIRECTIVES
+                    and any(
+                        source.startswith("'nonce-")
+                        or re.fullmatch(r"'sha(?:256|384|512)-[^']+'", source)
+                        for source in lowered
+                    )
+                )
+                if not has_nonce_or_hash:
+                    found.add("'unsafe-inline'")
             if directive == "script-src" and "'unsafe-eval'" in lowered:
                 found.add("'unsafe-eval'")
-    return [token for token in ("'unsafe-inline'", "'unsafe-eval'", "*") if token in found]
+    return [
+        token for token in ("'unsafe-inline'", "'unsafe-eval'", "*")
+        if token in found
+    ]
 
 
 def _has_valid_x_frame_options(values: Sequence[str]) -> bool:
@@ -84,6 +113,44 @@ def _has_valid_x_frame_options(values: Sequence[str]) -> bool:
     if len(values) != 1:
         return False
     return values[0].strip().upper() in {"DENY", "SAMEORIGIN"}
+
+
+def _parse_hsts(value: str) -> tuple[bool, str]:
+    """Validate the HSTS directives relevant to browser policy processing."""
+    directives: dict[str, list[str | None]] = {}
+    for raw_directive in value.split(";"):
+        if not raw_directive.strip():
+            continue
+        match = _HSTS_DIRECTIVE.fullmatch(raw_directive)
+        if not match:
+            return False, "HSTS contains a malformed directive."
+        name = match.group(1).lower()
+        directive_value = match.group(2)
+        directives.setdefault(name, []).append(
+            directive_value.strip() if directive_value is not None else None
+        )
+
+    max_age_values = directives.get("max-age", [])
+    if len(max_age_values) != 1:
+        return False, "HSTS must contain exactly one max-age directive."
+    max_age_value = max_age_values[0]
+    if max_age_value is None or not re.fullmatch(r"\d+", max_age_value):
+        return False, "HSTS max-age must be a non-negative decimal integer."
+    try:
+        max_age = int(max_age_value)
+    except ValueError:
+        return False, "HSTS max-age is outside the supported integer range."
+    if max_age <= 0:
+        return False, "HSTS max-age must be greater than zero."
+
+    for flag in ("includesubdomains", "preload"):
+        values = directives.get(flag, [])
+        if len(values) > 1:
+            return False, f"HSTS contains a duplicate {flag} directive."
+        if values and values[0] is not None:
+            return False, f"HSTS {flag} must not have a value."
+
+    return True, f"One HSTS field with positive max-age={max_age} was observed."
 
 
 def _check(
@@ -116,6 +183,12 @@ def assess_headers(headers: HeaderInput, is_https: bool) -> list[dict[str, str]]
             "No enforcing Content-Security-Policy field was observed.",
             "Define a restrictive policy based on the site's actual resources; avoid unsafe-inline and unsafe-eval where possible.",
         ))
+    elif not _has_structural_csp_policy(csp_policies):
+        checks.append(_check(
+            "header.csp", "Content-Security-Policy", "FAIL", "HIGH",
+            "CSP field(s) were present, but no non-empty directive with a valid directive name was observed.",
+            "Provide at least one valid enforcing CSP directive and verify the policy against application behavior.",
+        ))
     else:
         weak_tokens = _csp_weak_tokens(csp_policies)
         if weak_tokens:
@@ -127,7 +200,7 @@ def assess_headers(headers: HeaderInput, is_https: bool) -> list[dict[str, str]]
         else:
             checks.append(_check(
                 "header.csp", "Content-Security-Policy", "PASS", "NONE",
-                "An enforcing CSP field was observed; the selected source-list token heuristic found no flagged keyword. Policy effectiveness and full CSP syntax were not validated.",
+                "At least one enforcing CSP directive was observed; the selected source-list token heuristic found no flagged keyword. Policy effectiveness and full CSP syntax were not validated.",
             ))
 
     if is_https:
@@ -145,18 +218,17 @@ def assess_headers(headers: HeaderInput, is_https: bool) -> list[dict[str, str]]
                 "Send one well-formed Strict-Transport-Security field with a positive max-age.",
             ))
         else:
-            hsts = hsts_values[0]
-            max_age = re.search(r"(?:^|;)\s*max-age\s*=\s*(\d+)\s*(?:;|$)", hsts, re.IGNORECASE)
-            if not max_age or int(max_age.group(1)) == 0:
+            valid_hsts, hsts_evidence = _parse_hsts(hsts_values[0])
+            if valid_hsts:
                 checks.append(_check(
-                    "header.hsts", "Strict-Transport-Security", "FAIL", "MEDIUM",
-                    "HSTS is present but does not contain a valid positive max-age directive.",
-                    "Set a positive max-age after confirming HTTPS works across the domain; carefully evaluate includeSubDomains and preload.",
+                    "header.hsts", "Strict-Transport-Security", "PASS", "NONE",
+                    hsts_evidence + " Domain-wide deployment and preload eligibility were not validated.",
                 ))
             else:
                 checks.append(_check(
-                    "header.hsts", "Strict-Transport-Security", "PASS", "NONE",
-                    f"One HSTS field with positive max-age was observed: {hsts}. This check does not validate domain-wide deployment or preload eligibility.",
+                    "header.hsts", "Strict-Transport-Security", "FAIL", "MEDIUM",
+                    hsts_evidence,
+                    "Send one well-formed HSTS field with exactly one positive max-age directive; use includeSubDomains and preload only after reviewing their impact.",
                 ))
     else:
         if "strict-transport-security" in normalized:
@@ -194,7 +266,7 @@ def assess_headers(headers: HeaderInput, is_https: bool) -> list[dict[str, str]]
     elif has_frame_ancestors:
         checks.append(_check(
             "header.clickjacking", "Clickjacking protection", "PASS", "NONE",
-            "A non-empty frame-ancestors directive was structurally observed in an enforcing CSP policy; its intended allowlist was not evaluated.",
+            "A non-empty frame-ancestors directive was structurally observed in an enforcing CSP policy; source-expression validity and the intended allowlist were not evaluated.",
         ))
     else:
         checks.append(_check(
