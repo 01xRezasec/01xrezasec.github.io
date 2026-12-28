@@ -127,7 +127,7 @@ def _request(
     timeout: float,
     allow_private: bool,
     deadline: float | None = None,
-) -> tuple[int, dict[str, str], str | None, list[str]]:
+) -> tuple[int, list[tuple[str, str]], str | None, list[str]]:
     _remaining_timeout(timeout, deadline)
     parsed = _validate_url(url)
     hostname = parsed.hostname or ""
@@ -198,7 +198,7 @@ def _request(
             )
             response = connection.getresponse()
             status = response.status
-            headers = {key: value for key, value in response.getheaders()}
+            headers = response.getheaders()
             location = response.getheader("Location")
             return status, headers, location, addresses
         except TimeoutError as exc:
