@@ -47,15 +47,25 @@ def _validate_url(url: str) -> urllib.parse.SplitResult:
     return parsed
 
 
+def _is_finite_number(value: int | float) -> bool:
+    """Return False for numeric values that cannot be represented as finite floats."""
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # math.isfinite converts integers to float; extremely large integers
+        # can overflow during that conversion and must be rejected cleanly.
+        return False
+
+
 def _validate_timeouts(timeout: float, total_timeout: float | None) -> None:
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
         raise ValueError("timeout must be a finite number greater than 0.")
-    if not math.isfinite(timeout) or timeout <= 0:
+    if not _is_finite_number(timeout) or timeout <= 0:
         raise ValueError("timeout must be a finite number greater than 0.")
     if total_timeout is not None:
         if isinstance(total_timeout, bool) or not isinstance(total_timeout, (int, float)):
             raise ValueError("total_timeout must be a finite number greater than 0.")
-        if not math.isfinite(total_timeout) or total_timeout <= 0:
+        if not _is_finite_number(total_timeout) or total_timeout <= 0:
             raise ValueError("total_timeout must be a finite number greater than 0.")
 
 
