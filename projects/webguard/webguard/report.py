@@ -43,13 +43,17 @@ def _validate_absolute_http_url(value: str, field: str) -> None:
     try:
         parsed = urllib.parse.urlsplit(value)
         hostname = parsed.hostname
-        _ = parsed.port
+        port = parsed.port
     except ValueError as exc:
         raise ValueError(f"Report field '{field}' is not a valid URL.") from exc
     if parsed.scheme.lower() not in {"http", "https"} or not hostname:
         raise ValueError(f"Report field '{field}' must be an absolute HTTP(S) URL.")
     if parsed.username is not None or parsed.password is not None:
         raise ValueError(f"Report field '{field}' must not contain credentials.")
+    if any(character.isspace() for character in hostname):
+        raise ValueError(f"Report field '{field}' contains an invalid hostname.")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError(f"Report field '{field}' contains an invalid port.")
 
 
 def _validate_check_group(
