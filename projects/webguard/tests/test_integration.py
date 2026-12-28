@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import ssl
 import threading
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from webguard.scanner import scan
@@ -41,6 +44,11 @@ class HTTPTestHandler(BaseHTTPRequestHandler):
         pass
 
 
+FIXTURES = Path(__file__).parent / "fixtures"
+TLS_CERT = FIXTURES / "localhost-cert.pem"
+TLS_KEY = FIXTURES / "localhost-key.pem"
+
+
 class WebGuardHTTPIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -50,11 +58,26 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         cls.thread.start()
         cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
 
+        tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls_context.load_cert_chain(TLS_CERT, TLS_KEY)
+        cls.https_server = ThreadingHTTPServer(("127.0.0.1", 0), HTTPTestHandler)
+        cls.https_server.socket = tls_context.wrap_socket(
+            cls.https_server.socket, server_side=True
+        )
+        cls.https_thread = threading.Thread(
+            target=cls.https_server.serve_forever, daemon=True
+        )
+        cls.https_thread.start()
+        cls.https_url = f"https://127.0.0.1:{cls.https_server.server_port}"
+
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=3)
+        cls.https_server.shutdown()
+        cls.https_server.server_close()
+        cls.https_thread.join(timeout=3)
 
     def test_real_http_request_receives_status_and_headers(self):
         result = scan(f"{self.base_url}/secure", allow_private=True)
@@ -91,6 +114,22 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
     def test_blocks_loopback_without_explicit_lab_override(self):
         with self.assertRaisesRegex(ValueError, "non-public address"):
             scan(f"{self.base_url}/secure")
+
+    def test_real_https_request_accepts_trusted_test_certificate(self):
+        trusted_context = ssl.create_default_context(cafile=str(TLS_CERT))
+        with patch("webguard.scanner.ssl.create_default_context",
+                   return_value=trusted_context):
+            result = scan(f"{self.https_url}/secure", allow_private=True)
+
+        self.assertEqual(result["status_code"], 200)
+        self.assertTrue(result["https"])
+        finding_names = {item["name"] for item in result["findings"]}
+        self.assertNotIn("Content-Security-Policy", finding_names)
+        self.assertNotIn("X-Content-Type-Options", finding_names)
+
+    def test_rejects_untrusted_test_certificate(self):
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            scan(f"{self.https_url}/secure", allow_private=True)
 
 
 if __name__ == "__main__":
