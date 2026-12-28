@@ -197,7 +197,9 @@ def _request(
             continue
 
         try:
-            # The socket timeout also bounds TLS-wrapped reads and HTTP headers.
+            # Connecting may consume most of the scan budget. Reset the live
+            # socket timeout to the remaining deadline before sending HTTP data.
+            connection.sock.settimeout(_remaining_timeout(timeout, deadline))
             connection.request(
                 "GET",
                 path,
@@ -207,6 +209,9 @@ def _request(
                     "Connection": "close",
                 },
             )
+            # Recalculate after request transmission so response-header reads
+            # cannot retain a stale timeout from before the request was sent.
+            connection.sock.settimeout(_remaining_timeout(timeout, deadline))
             response = connection.getresponse()
             status = response.status
             headers = response.getheaders()
@@ -224,8 +229,8 @@ def _request(
             if deadline is not None and time.monotonic() >= deadline:
                 raise ScanTimeoutError("Total scan timeout exceeded.") from exc
             raise RequestTimeoutError(
-                f"Socket operation exceeded its effective {operation_timeout:g}-second "
-                f"timeout (configured maximum: {timeout:g} seconds)."
+                f"Socket operation exceeded its effective timeout "
+                f"(configured maximum: {timeout:g} seconds)."
             ) from exc
         finally:
             connection.close()
