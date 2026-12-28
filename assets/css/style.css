@@ -1,4 +1,4 @@
-
+```css
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 :root {
@@ -19,6 +19,8 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -42,16 +44,11 @@ a {
 
 .site-header {
   width: 100%;
-  min-height: 82px;
+  height: 82px;
   padding: 0 8%;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 20px;
+  display: block;
   border-bottom: 1px solid var(--border);
-  background: rgba(8,9,11,.94);
+  background: rgba(8,9,11,.96);
   backdrop-filter: blur(15px);
   position: sticky;
   top: 0;
@@ -61,6 +58,7 @@ a {
 .nav-wrapper {
   width: 100%;
   max-width: 1120px;
+  height: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: row;
@@ -71,13 +69,15 @@ a {
 }
 
 .logo {
-  display: block;
+  display: inline-block;
   flex: 0 0 auto;
   font-family: 'Space Grotesk', sans-serif;
   font-size: 25px;
   font-weight: 700;
   letter-spacing: -1px;
+  line-height: 1;
   white-space: nowrap;
+  color: var(--text);
 }
 
 .logo span {
@@ -91,7 +91,6 @@ a {
   justify-content: flex-end;
   flex-wrap: nowrap;
   gap: 18px;
-  width: auto;
   white-space: nowrap;
 }
 
@@ -99,7 +98,7 @@ a {
   color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
-  transition: .25s;
+  transition: color .25s;
 }
 
 .nav a:hover,
@@ -111,7 +110,8 @@ a {
 
 .container {
   width: min(1120px, 84%);
-  margin: auto;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .page-hero {
@@ -369,156 +369,4 @@ h1 span,
 .contact-section label {
   display: block;
   color: var(--text);
-  font-size: 13px;
-  margin: 22px 0 8px;
-}
-
-.contact-section input,
-.contact-section select,
-.contact-section textarea {
-  width: 100%;
-  padding: 15px;
-  background: #08090b;
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  font: inherit;
-  font-size: 13px;
-  outline: none;
-  transition: .25s;
-}
-
-.contact-section input:focus,
-.contact-section select:focus,
-.contact-section textarea:focus {
-  border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(230,57,70,.1);
-}
-
-.contact-section textarea {
-  resize: vertical;
-  min-height: 150px;
-}
-
-.contact-section select option {
-  background: #111318;
-  color: white;
-}
-
-.contact-section form .btn {
-  border: none;
-  cursor: pointer;
-  margin-top: 25px;
-  font-family: inherit;
-}
-
-.contact-section input::placeholder,
-.contact-section textarea::placeholder {
-  color: #656b76;
-}
-
-/* ANIMATIONS */
-
-.reveal {
-  opacity: 0;
-  transform: translateY(22px);
-  transition: opacity .7s ease, transform .7s ease;
-}
-
-.reveal.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* TABLET */
-
-@media (max-width: 1050px) {
-  .site-header {
-    padding: 15px 4%;
-  }
-
-  .nav {
-    gap: 12px;
-  }
-
-  .nav a {
-    font-size: 12px;
-  }
-}
-
-/* MOBILE */
-
-@media (max-width: 800px) {
-  .site-header {
-    padding: 18px 6%;
-  }
-
-  .nav-wrapper {
-    flex-direction: column;
-    align-items: center;
-    gap: 15px;
-  }
-
-  .nav {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 14px;
-  }
-
-  .container {
-    width: 88%;
-  }
-
-  .project-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  h1 {
-    letter-spacing: -2px;
-  }
-}
-
-@media (max-width: 600px) {
-  .project-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .page-hero {
-    padding-top: 75px;
-  }
-
-  .home-hero {
-    min-height: 570px;
-  }
-
-  .home-hero h1 {
-    font-size: clamp(65px, 17vw, 95px);
-    letter-spacing: -5px;
-  }
-
-  .contact-section {
-    padding: 35px 25px;
-  }
-}
-
-/* ACCESSIBILITY */
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: .01ms !important;
-  }
-
-  .reveal {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-html {
-  overflow-y: scroll;
-  scrollbar-gutter: stable;
-}
+  font-size: 13
