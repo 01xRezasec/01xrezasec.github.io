@@ -34,6 +34,15 @@ class HTTPTestHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
 
+        if self.path.startswith("/delay-redirect/"):
+            delay = float(self.path.rsplit("/", 1)[1])
+            time.sleep(delay)
+            self.send_response(302)
+            self.send_header("Location", f"/delay/{delay}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
         if self.path.startswith("/delay/"):
             delay = float(self.path.rsplit("/", 1)[1])
             time.sleep(delay)
@@ -158,7 +167,7 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         # but the combined chain exceeds the overall budget.
         with self.assertRaises(ScanTimeoutError):
             scan(
-                f"{self.base_url}/delay/0.08",
+                f"{self.base_url}/delay-redirect/0.08",
                 timeout=0.5,
                 total_timeout=0.12,
                 allow_private=True,
