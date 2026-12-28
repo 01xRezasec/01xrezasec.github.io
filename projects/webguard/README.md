@@ -14,7 +14,7 @@ WebGuard performs a **passive assessment** of an explicitly supplied HTTP(S) URL
 
 ## Assessment coverage
 
-- Content-Security-Policy and selected unsafe directive indicators.
+- All received enforcing Content-Security-Policy field lines, parsed independently for selected source-list keyword indicators.
 - Strict-Transport-Security (HTTPS responses only).
 - X-Content-Type-Options.
 - Clickjacking protection through recognized X-Frame-Options values (DENY or SAMEORIGIN) or a structurally present, non-empty CSP frame-ancestors directive. This is a presence check, not a full CSP policy validator.
@@ -22,7 +22,7 @@ WebGuard performs a **passive assessment** of an explicitly supplied HTTP(S) URL
 - Informational disclosure through Server and X-Powered-By.
 - Redirect-chain and final-response metadata.
 
-Header presence is not equivalent to a correct or effective policy. Findings are signals for analyst review, not proof of exploitability or security.
+Repeated response header fields are preserved for assessment. Multiple enforcing CSP policies are analyzed independently because browsers enforce each policy; duplicate directives inside one policy use the first occurrence. The focused CSP parser recognizes exact source-list tokens in relevant directives, but it is not a complete CSP grammar or source-expression validator. It does not prove that a policy is restrictive or effective. Header presence is not equivalent to a correct or effective policy. Findings are signals for analyst review, not proof of exploitability or security.
 
 ## Time budgets and timeout errors
 
