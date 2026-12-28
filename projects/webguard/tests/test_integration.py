@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from webguard.scanner import scan
 
 
-class TestHTTPHandler(BaseHTTPRequestHandler):
+class HTTPTestHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
@@ -44,7 +44,7 @@ class TestHTTPHandler(BaseHTTPRequestHandler):
 class WebGuardHTTPIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), TestHTTPHandler)
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), HTTPTestHandler)
         cls.server.daemon_threads = True
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -62,11 +62,11 @@ class WebGuardHTTPIntegrationTests(unittest.TestCase):
         self.assertEqual(result["status_code"], 200)
         self.assertFalse(result["https"])
         self.assertEqual(result["redirects"], [])
-        self.assertTrue(
-            any(item["name"] == "Content-Security-Policy"
-                for item in result["findings"])
-            is False
-        )
+        finding_names = {item["name"] for item in result["findings"]}
+        self.assertNotIn("Content-Security-Policy", finding_names)
+        self.assertNotIn("X-Content-Type-Options", finding_names)
+        self.assertNotIn("Clickjacking protection", finding_names)
+        self.assertNotIn("Referrer-Policy", finding_names)
 
     def test_follows_redirect_and_scans_final_response(self):
         result = scan(f"{self.base_url}/redirect", allow_private=True)
