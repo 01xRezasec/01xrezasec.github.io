@@ -42,25 +42,40 @@
 
   <section class="project-grid">
     <article class="project-card">
-      <span class="tag">PYTHON · PASSIVE HTTP/TLS</span>
+      <span class="tag">PYTHON · PASSIVE HTTP/TLS · MIT</span>
       <h3>WebGuard</h3>
-      <p>A passive HTTP/TLS security assessment tool that reviews response headers, transport behavior and bounded redirects, with terminal, JSON and HTML reports.</p>
-      <a href="https://github.com/01xRezasec/WebGuard" target="_blank" rel="noopener noreferrer">View independent repository →</a>
+      <p>A command-line tool for passive assessment of HTTP response security headers and transport behavior. It validates TLS certificates, applies destination-safety checks, and supports bounded redirects.</p>
+      <p><strong>Outputs:</strong> terminal, JSON and standalone HTML reports.</p>
+      <p><strong>Scope boundary:</strong> ordinary GET requests only; no crawling, authentication, fuzzing or exploitation. It is a preliminary assessment tool, not a full application audit.</p>
+      <a href="https://github.com/01xRezasec/WebGuard" target="_blank" rel="noopener noreferrer">Source code & documentation ↗</a>
     </article>
 
     <article class="project-card">
-      <span class="tag">PYTHON · LINUX SECURITY</span>
+      <span class="tag">PYTHON · LINUX · OPENSSH · MIT</span>
       <h3>Linux Security Auditor</h3>
-      <p>A read-only Linux security auditing utility with a focus on effective OpenSSH server configuration.</p>
-      <a href="https://github.com/01xRezasec/linux-security-auditor" target="_blank" rel="noopener noreferrer">View independent repository →</a>
+      <p>A read-only Linux utility that evaluates effective OpenSSH server configuration, including global settings and connection-specific policies affected by Match rules.</p>
+      <p><strong>Focus:</strong> evidence-led configuration review and risk-oriented findings for system administrators.</p>
+      <p><strong>Scope boundary:</strong> SSH server configuration only. It does not change settings, restart services, apply hardening or scan for general Linux vulnerabilities.</p>
+      <a href="https://github.com/01xRezasec/linux-security-auditor" target="_blank" rel="noopener noreferrer">Source code & documentation ↗</a>
     </article>
 
     <article class="project-card">
-      <span class="tag">AUTHORIZED LABS · LEARNING</span>
+      <span class="tag">AUTHORIZED LABS · REPRODUCIBLE EXERCISES</span>
       <h3>Red Team Learning</h3>
-      <p>A separate workspace for authorized lab exercises, methodology, technical notes and reproducible learning.</p>
-      <a href="https://github.com/01xRezasec/Red-Team-Learning" target="_blank" rel="noopener noreferrer">View independent repository →</a>
+      <p>An independent lab workspace for controlled security exercises, with explicit authorization boundaries, documented methodology and defensive outcomes.</p>
+      <p><strong>Available exercise areas:</strong> local service exposure, HTTP security configuration and bounded DNS security assessment.</p>
+      <p><strong>Quality focus:</strong> reproducible steps, sanitized evidence, limitations, remediation and verification. Planned roadmap items are kept distinct from available exercises.</p>
+      <a href="https://github.com/01xRezasec/Red-Team-Learning" target="_blank" rel="noopener noreferrer">Lab index & documentation ↗</a>
     </article>
+  </section>
+
+  <section class="section-block">
+    <div class="section-heading">
+      <p class="eyebrow">ENGINEERING PRINCIPLES</p>
+      <h2>Evidence before claims<span class="accent">.</span></h2>
+      <p>ScaryNet projects are maintained independently, with explicit scope, documented limitations and reproducible validation. A detected configuration concern is not automatically proof of exploitability, and a passing check is not a guarantee of security.</p>
+      <p><a href="research.html">Read technical research ↗</a> · <a href="tools.html">Explore tools ↗</a> · <a href="contact.html">Discuss an authorized project ↗</a></p>
+    </div>
   </section>
 </main>
 
