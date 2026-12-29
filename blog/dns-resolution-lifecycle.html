@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DNS Resolution: What Happens After You Enter a Domain? | ScaryNet</title>
+  <meta name="description" content="A practical walkthrough of DNS resolution, recursive and authoritative servers, delegation, caching, common DNS failures, and diagnostic commands.">
+  <link rel="canonical" href="https://01xrezasec.github.io/blog/dns-resolution-lifecycle.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="ScaryNet">
+  <meta property="og:title" content="DNS Resolution: What Happens After You Enter a Domain? | ScaryNet">
+  <meta property="og:description" content="Follow a DNS lookup through recursive resolution, delegation, authoritative answers, and caching.">
+  <meta property="og:url" content="https://01xrezasec.github.io/blog/dns-resolution-lifecycle.html">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="DNS Resolution: What Happens After You Enter a Domain? | ScaryNet">
+  <meta name="twitter:description" content="A practical walkthrough of DNS resolution and troubleshooting.">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    .article-wrap { max-width: 860px; margin: 0 auto; padding: 85px 0 110px; }
+    .article-meta { color: var(--muted); font-size: 12px; margin: 0 0 28px; }
+    .article-wrap h1 { font-size: clamp(42px, 7vw, 68px); letter-spacing: -3px; margin: 18px 0 20px; }
+    .article-lead { color: var(--muted); font-size: 17px; line-height: 1.9; margin-bottom: 42px; }
+    .article-body h2 { font: 600 27px 'Space Grotesk', sans-serif; margin: 38px 0 12px; }
+    .article-body h3 { font: 600 19px 'Space Grotesk', sans-serif; margin: 25px 0 10px; }
+    .article-body p, .article-body li { color: #c3c7d0; font-size: 15px; line-height: 1.9; }
+    .article-body ul, .article-body ol { padding-left: 22px; margin: 12px 0 20px; }
+    .article-body pre { overflow-x: auto; padding: 18px 20px; margin: 16px 0; background: #111318; border: 1px solid var(--border); border-radius: 5px; color: #f3f4f6; font: 13px/1.8 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .article-body code { color: #ff8b94; font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .article-note { border-left: 3px solid var(--red); background: #111318; padding: 16px 20px; margin: 22px 0; }
+    .article-note p { margin: 0; }
+    .article-body a { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
+    .article-back { display: inline-block; color: var(--red); font-size: 13px; margin-top: 42px; }
+    @media (max-width: 700px) { .article-wrap { padding: 60px 0 80px; } .article-wrap h1 { letter-spacing: -2px; } }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <div class="container nav-wrapper">
+    <a href="../index.html" class="logo">Scary<span>Net</span></a>
+    <nav class="nav">
+      <a href="../index.html">Home</a>
+      <a href="../projects.html">Projects</a>
+      <a href="../services.html">Services</a>
+      <a href="../tools.html">Tools</a>
+      <a href="../research.html">Research</a>
+      <a href="../blog.html" class="active">Blog</a>
+      <a href="../about.html">About</a>
+      <a href="../contact.html">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container article-wrap">
+  <span class="eyebrow">DNS / NETWORKING FUNDAMENTALS</span>
+  <h1>DNS Resolution: What Happens After You Enter a Domain?</h1>
+  <p class="article-meta">ScaryNet · Practical Technical Guide · 8 min read · December 30, 2026</p>
+  <p class="article-lead">Typing a domain name into a browser looks simple, but the system first needs to discover which network address is associated with that name. DNS performs this translation through a distributed hierarchy of resolvers and authoritative name servers. Understanding the sequence makes everyday troubleshooting—and security analysis—much more precise.</p>
+
+  <article class="article-body">
+    <h2>1. DNS is a distributed lookup system</h2>
+    <p>The Domain Name System (DNS) is a hierarchical, distributed database. It stores different record types for domain names and allows clients to retrieve the information needed by applications. It is not one central server, and a DNS lookup does not always involve the same machines: caches can answer a query before the full hierarchy is consulted.</p>
+    <p>For a typical website connection, the browser or operating system needs an address record such as <code>A</code> (IPv4) or <code>AAAA</code> (IPv6). Other record types serve different purposes: <code>MX</code> identifies mail exchangers, <code>TXT</code> carries text data used by several services, and <code>CAA</code> publishes which certificate authorities are permitted to issue certificates for a domain.</p>
+
+    <h2>2. The lookup, step by step</h2>
+    <ol>
+      <li><strong>Application and local cache:</strong> The browser, operating system, or local stub resolver may already have a usable cached answer. If so, no external DNS lookup may be needed.</li>
+      <li><strong>Recursive resolver:</strong> If the answer is not cached locally, the stub sends a query to a recursive resolver configured by the network, operating system, or user. The resolver is responsible for obtaining the answer on the client's behalf.</li>
+      <li><strong>Root name servers:</strong> If the recursive resolver has no cached path, it can ask a root server where to find the relevant top-level domain (TLD), such as <code>.com</code> or <code>.org</code>. The root generally returns a referral, not the website's final address.</li>
+      <li><strong>TLD name servers:</strong> The resolver follows the referral and asks the TLD infrastructure which authoritative name servers serve the requested domain.</li>
+      <li><strong>Authoritative name server:</strong> The resolver queries an authoritative server for the requested record. This server provides data from the zone for which it is authoritative, or an appropriate negative response.</li>
+      <li><strong>Answer returned and cached:</strong> The recursive resolver returns the result to the client and may cache it according to the record's Time to Live (TTL).</li>
+    </ol>
+    <p>This is a simplified path. Real lookups can involve cached delegations, CNAME chains, additional records, forwarding resolvers, split-horizon DNS, and other implementation details.</p>
+
+    <h2>3. Recursive and authoritative servers are different</h2>
+    <p>A <strong>recursive resolver</strong> does the work of finding an answer for the client. It may query other DNS servers and reuse cached data. An <strong>authoritative name server</strong> publishes the DNS data for a zone and answers from that zone. A server can provide more than one DNS role, but the roles describe different responsibilities.</p>
+    <p>This distinction matters during troubleshooting. A client can reach its recursive resolver successfully while the resolver cannot obtain a valid answer from the authoritative side. Conversely, an authoritative server can be healthy while a particular client is using a stale or unreachable recursive resolver.</p>
+
+    <h2>4. Caching and TTL</h2>
+    <p>DNS caching reduces latency and limits repeated queries. Records commonly include a TTL, expressed in seconds, which indicates how long a resolver may cache the data. A TTL is not a promise that every client will refresh at exactly that moment: applications and operating systems can have their own caches, and some resolvers apply local policies.</p>
+    <p>For example, if an address record has a TTL of 300 seconds, a compliant cache can reuse that answer for up to five minutes. Changing the authoritative record does not instantly replace copies already cached elsewhere. This is why DNS changes may appear inconsistent during a transition.</p>
+
+    <h2>5. Common DNS responses and what they mean</h2>
+    <ul>
+      <li><strong>NOERROR with an answer:</strong> The query succeeded and the requested record was returned.</li>
+      <li><strong>NOERROR with no requested record (NODATA):</strong> The name may exist, but the requested record type is not present. For example, a domain can have an MX record but no AAAA record.</li>
+      <li><strong>NXDOMAIN:</strong> The responding DNS system reports that the queried name does not exist. This is different from a name that exists but lacks one record type.</li>
+      <li><strong>SERVFAIL:</strong> The server could not complete the resolution. Possible causes include upstream failures, DNSSEC validation problems, or authoritative-server issues. It does not by itself identify the root cause.</li>
+      <li><strong>REFUSED:</strong> The server declined to answer, often because of access policy or server configuration.</li>
+      <li><strong>TIMEOUT:</strong> No response arrived within the client's waiting period. Network filtering, routing, server load, or an unavailable resolver may be involved.</li>
+    </ul>
+    <div class="article-note">
+      <p><strong>Important:</strong> Do not treat every empty answer as NXDOMAIN, or every SERVFAIL as proof of a DNSSEC problem. Preserve the response code, queried name, record type, resolver, and time when investigating.</p>
+    </div>
+
+    <h2>6. Inspect DNS from the command line</h2>
+    <p>The <code>dig</code> utility is useful for inspecting DNS responses. These examples query public DNS information and do not attempt to exploit or modify a system.</p>
+    <h3>Query an IPv4 address record</h3>
+    <pre><code>dig example.com A</code></pre>
+    <h3>Query IPv6 and mail records</h3>
+    <pre><code>dig example.com AAAA
+dig example.com MX</code></pre>
+    <h3>Ask a specific recursive resolver</h3>
+    <pre><code>dig @1.1.1.1 example.com A</code></pre>
+    <h3>Trace delegation from the DNS root</h3>
+    <pre><code>dig +trace example.com</code></pre>
+    <p><code>+trace</code> asks <code>dig</code> to follow the delegation path rather than relying on a single recursive answer. It is useful for understanding referrals, but its output should be interpreted with the network environment and DNS configuration in mind.</p>
+    <h3>Request DNSSEC-related data</h3>
+    <pre><code>dig example.com DNSKEY +dnssec</code></pre>
+    <p>The <code>+dnssec</code> option requests DNSSEC-related records and sets the DNSSEC OK bit. Seeing DNSSEC records in a response is not, by itself, proof that the full validation chain succeeded. Validation behavior depends on the resolver and its trust configuration.</p>
+
+    <h2>7. Where DNS security enters the picture</h2>
+    <p>DNS is part of an application's trust and availability chain. Incorrect records can direct users to the wrong service, stale data can prolong an outage, and weak operational controls can make unauthorized changes more likely. DNSSEC can provide origin authentication and integrity for signed DNS data when validation is correctly performed; it does not encrypt DNS queries or make a compromised authoritative zone trustworthy.</p>
+    <p>DNS over HTTPS (DoH) and DNS over TLS (DoT) protect the transport between a client and its chosen resolver. They do not independently prove that the returned domain is benign, nor do they replace DNSSEC validation or sound account and registrar security.</p>
+    <p>For a structured security review, the next questions are different from simply asking whether a name resolves: Are SPF and DMARC policies published correctly? Are DKIM selectors configured? Are certificate issuance controls appropriate? Are DNSSEC signals being interpreted accurately? These require evidence-based assessment rather than assumptions based on one successful lookup.</p>
+
+    <h2>8. A practical troubleshooting sequence</h2>
+    <ol>
+      <li>Record the exact domain, record type, resolver, timestamp, and response code.</li>
+      <li>Query the configured resolver and compare with a second trusted resolver.</li>
+      <li>Use <code>dig +trace</code> to inspect delegation when the issue appears to be authoritative-side.</li>
+      <li>Check TTLs and consider cached data before concluding that a recent change failed.</li>
+      <li>Separate name-existence failures from missing record types and temporary resolution errors.</li>
+      <li>Keep the raw command output as evidence, while removing internal hostnames or sensitive environment details before sharing it.</li>
+    </ol>
+    <div class="article-note">
+      <p><strong>Key takeaway:</strong> DNS resolution is a chain of referrals, authoritative data, and caches. Knowing which component answered—and what response it returned—is the foundation of reliable troubleshooting and meaningful DNS security assessment.</p>
+    </div>
+
+    <h2>Further reading</h2>
+    <ul>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc1034" target="_blank" rel="noopener noreferrer">RFC 1034 — Domain Names: Concepts and Facilities</a></li>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc1035" target="_blank" rel="noopener noreferrer">RFC 1035 — Domain Names: Implementation and Specification</a></li>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc4033" target="_blank" rel="noopener noreferrer">RFC 4033 — DNS Security Introduction and Requirements</a></li>
+    </ul>
+    <p>To move from fundamentals to a bounded, evidence-led security review, read the ScaryNet <a href="../research/dns-security-assessment.html">DNS Security Assessment research article</a>. The related hands-on exercises are maintained in the <a href="https://github.com/01xRezasec/Red-Team-Learning" target="_blank" rel="noopener noreferrer">Red-Team-Learning repository</a>.</p>
+  </article>
+  <a class="article-back" href="../blog.html">← Back to Blog</a>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>© 2026 ScaryNet. Built with curiosity and code.</p>
+    <p><a href="https://github.com/01xrezasec" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="../contact.html">Contact</a></p>
+  </div>
+</footer>
+</body>
+</html>
