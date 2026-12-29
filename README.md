@@ -2,21 +2,25 @@
 
 **Think. Build. Secure.**
 
-The public website and portfolio for ScaryNet.
+The official ScaryNet website and portfolio: a public entry point to independent security tools, controlled research, and technical writing.
 
-**Live website:** https://01xrezasec.github.io/
+<https://01xrezasec.github.io/>
 
-## What you can find here
+## Explore ScaryNet
 
-| Section | Purpose |
+| Section | What visitors can find |
 |---|---|
-| Home | Introduction to ScaryNet |
-| Projects | Practical security projects and engineering work |
-| Tools | Security tools and their documentation |
-| Research | Technical security research and analysis |
-| Blog | Articles and shorter technical notes |
-| About | Background and project direction |
-| Contact | Contact information |
+| [Projects](https://01xrezasec.github.io/projects.html) | Independent security engineering projects and their current status |
+| [Tools](https://01xrezasec.github.io/tools.html) | Security utilities, scope, usage, and documentation |
+| [Research](https://01xrezasec.github.io/research.html) | Technical analysis and evidence-based security notes |
+| [Blog](https://01xrezasec.github.io/blog.html) | Short-form technical writing and updates |
+| [About](https://01xrezasec.github.io/about.html) | ScaryNet's engineering principles and direction |
+| [Contact](https://01xrezasec.github.io/contact.html) | Contact and collaboration inquiries |
+
+## Featured work
+
+- [Linux Security Auditor](https://github.com/01xRezasec/linux-security-auditor) — a read-only utility focused on effective OpenSSH server configuration assessment.
+- [Red Team Learning](https://github.com/01xRezasec/Red-Team-Learning) — a separate workspace for authorized labs, methodology, and reproducible exercises.
 
 ## Featured research
 
@@ -25,27 +29,23 @@ The public website and portfolio for ScaryNet.
 ## Repository structure
 
 - `index.html` — Home page
-- `projects.html` — Projects
-- `tools.html` — Tools
+- `projects.html` — Project index
+- `tools.html` — Tools index
 - `research.html` — Research index
 - `blog.html` — Blog
-- `about.html` — About
+- `about.html` — About ScaryNet
 - `contact.html` — Contact
 - `research/` — Research articles
 - `assets/css/` — Stylesheets
 - `assets/js/` — Site scripts
 
-## Related repositories
-
-- [Linux Security Auditor](https://github.com/01xRezasec/linux-security-auditor)
-- [Red Team Learning](https://github.com/01xRezasec/Red-Team-Learning)
-
-Additional tools and lab projects will be linked after they are documented and ready for public use.
-
 ## Project principles
 
-ScaryNet focuses on practical cybersecurity, careful engineering, reproducible testing, and transparent documentation. Project pages should distinguish implemented capabilities from planned work and state relevant limitations.
+ScaryNet prioritizes practical cybersecurity, careful engineering, reproducible testing, and transparent documentation. Each project remains independently scoped and maintained. Published pages should distinguish implemented, experimental, planned, and released capabilities.
 
-## Contact
+## Maintainer
 
-Email: scarynet3@gmail.com
+**ScaryNet** — created and maintained by **Reza Mahmoudi**.
+
+- GitHub: <https://github.com/01xRezasec>
+- Contact: scarynet3@gmail.com
