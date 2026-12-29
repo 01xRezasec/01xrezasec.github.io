@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTTP Security Headers Explained: What Browsers Enforce | ScaryNet</title>
+  <meta name="description" content="A practical guide to HTTP security response headers, including CSP, HSTS, framing controls, MIME sniffing, referrer policy, and safe deployment.">
+  <link rel="canonical" href="https://01xrezasec.github.io/blog/http-security-headers.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="ScaryNet">
+  <meta property="og:title" content="HTTP Security Headers Explained: What Browsers Enforce | ScaryNet">
+  <meta property="og:description" content="Understand what HTTP security headers actually enforce, how browsers apply them, and how to deploy policies without breaking an application.">
+  <meta property="og:url" content="https://01xrezasec.github.io/blog/http-security-headers.html">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="HTTP Security Headers Explained | ScaryNet">
+  <meta name="twitter:description" content="A practical guide to browser-enforced HTTP security policies.">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    .article-wrap { max-width: 860px; margin: 0 auto; padding: 85px 0 110px; }
+    .article-meta { color: var(--muted); font-size: 12px; margin: 0 0 28px; }
+    .article-wrap h1 { font-size: clamp(42px, 7vw, 68px); letter-spacing: -3px; margin: 18px 0 20px; }
+    .article-lead { color: var(--muted); font-size: 17px; line-height: 1.9; margin-bottom: 42px; }
+    .article-body h2 { font: 600 27px 'Space Grotesk', sans-serif; margin: 38px 0 12px; }
+    .article-body h3 { font: 600 19px 'Space Grotesk', sans-serif; margin: 25px 0 10px; }
+    .article-body p, .article-body li { color: #c3c7d0; font-size: 15px; line-height: 1.9; }
+    .article-body ul, .article-body ol { padding-left: 22px; margin: 12px 0 20px; }
+    .article-body pre { overflow-x: auto; padding: 18px 20px; margin: 16px 0; background: #111318; border: 1px solid var(--border); border-radius: 5px; color: #f3f4f6; font: 13px/1.8 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .article-body code { color: #ff8b94; font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .article-note { border-left: 3px solid var(--red); background: #111318; padding: 16px 20px; margin: 22px 0; }
+    .article-note p { margin: 0; }
+    .article-body a { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
+    .article-back { display: inline-block; color: var(--red); font-size: 13px; margin-top: 42px; }
+    @media (max-width: 700px) { .article-wrap { padding: 60px 0 80px; } .article-wrap h1 { letter-spacing: -2px; } }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <div class="container nav-wrapper">
+    <a href="../index.html" class="logo">Scary<span>Net</span></a>
+    <nav class="nav">
+      <a href="../index.html">Home</a>
+      <a href="../projects.html">Projects</a>
+      <a href="../services.html">Services</a>
+      <a href="../tools.html">Tools</a>
+      <a href="../research.html">Research</a>
+      <a href="../blog.html" class="active">Blog</a>
+      <a href="../about.html">About</a>
+      <a href="../contact.html">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container article-wrap">
+  <span class="eyebrow">WEB SECURITY / BROWSER POLICIES</span>
+  <h1>HTTP Security Headers Explained: What Browsers Actually Enforce</h1>
+  <p class="article-meta">ScaryNet · Practical Technical Guide · 9 min read · December 30, 2026</p>
+  <p class="article-lead">HTTP security headers are often presented as a checklist: add a few values, receive a better score, and call the site secure. That is not how browser security works. A response header is useful only when a browser understands it, applies it to the relevant document or resource, and the policy matches the application's real behavior. This guide focuses on what the browser enforces, what each control can and cannot do, and how to introduce policies without creating a production outage.</p>
+
+  <article class="article-body">
+    <h2>1. A response header is a policy signal, not a security audit</h2>
+    <p>HTTP response headers carry metadata and instructions alongside a response. Some headers influence browser behavior: they can restrict resource loading, prevent a document from being framed, reduce referrer information, or tell a browser to use HTTPS for future connections. The browser—not the header scanner—interprets and enforces the supported policy.</p>
+    <p>This distinction matters. A scanner can report that <code>Content-Security-Policy</code> exists, but it cannot conclude from presence alone that the policy is effective. A policy containing <code>default-src *</code> is very different from a carefully designed policy. Likewise, a strong header does not repair broken authorization, unsafe server-side input handling, vulnerable dependencies, or insecure business logic.</p>
+
+    <h2>2. Content-Security-Policy: constrain what a page can load</h2>
+    <p>Content Security Policy (CSP) lets a site define which sources a browser may use for scripts, styles, images, connections, frames, and other resource classes. It is an important defense-in-depth control, particularly for reducing the impact of some cross-site scripting (XSS) flaws. It is not a substitute for context-aware output encoding, safe DOM APIs, or fixing the underlying injection vulnerability.</p>
+    <p>A policy is made of directives. For example, <code>default-src</code> provides a fallback for several fetch directives, while <code>script-src</code>, <code>style-src</code>, <code>img-src</code>, and <code>connect-src</code> can define more specific rules. Other directives control where forms may submit, which base URLs are accepted, and which sites may embed the document.</p>
+    <pre><code>Content-Security-Policy:
+  default-src 'self';
+  base-uri 'self';
+  object-src 'none';
+  frame-ancestors 'none';
+  form-action 'self';
+  script-src 'self';
+  style-src 'self'</code></pre>
+    <p>This is an illustrative restrictive starting point, not a universal drop-in policy. Real applications may need specific origins, nonces, hashes, workers, API endpoints, payment providers, or carefully controlled inline styles. Add only the sources the application genuinely requires. Avoid casually adding <code>'unsafe-inline'</code> or <code>'unsafe-eval'</code> to make errors disappear; these can substantially weaken the protection CSP is intended to provide.</p>
+    <h3>Test before enforcing</h3>
+    <p><code>Content-Security-Policy-Report-Only</code> lets a team observe policy violations without blocking the affected resources. It is useful while discovering legitimate dependencies and tuning directives. Reporting must be configured and monitored deliberately: reports can contain URLs and other contextual data, and an exposed reporting endpoint can receive noisy or abusive traffic.</p>
+    <p>Once the policy has been tested against representative user journeys, move to an enforcing <code>Content-Security-Policy</code> header. Remember that multiple enforced CSP policies do not loosen one another: each policy is applied, so the effective result can become more restrictive than expected.</p>
+
+    <h2>3. HSTS: make HTTPS the browser's expectation</h2>
+    <p><code>Strict-Transport-Security</code> (HTTP Strict Transport Security, or HSTS) tells a supporting browser to access the host using HTTPS for the policy lifetime. This helps protect against downgrade and certain cookie-hijacking scenarios when a user initially attempts an HTTP connection.</p>
+    <pre><code>Strict-Transport-Security: max-age=31536000</code></pre>
+    <p>HSTS is accepted only when received over a secure HTTPS connection; a header delivered over plain HTTP is ignored. The <code>max-age</code> value is measured in seconds. The optional <code>includeSubDomains</code> directive extends the policy to subdomains, and preload is a separate browser-list mechanism with additional eligibility and operational requirements.</p>
+    <div class="article-note"><p><strong>Deployment warning:</strong> Do not add <code>includeSubDomains</code> or pursue preload until every affected subdomain is reliably HTTPS-capable. A long max-age can make mistakes persist in browser caches after the server configuration is corrected. Roll out deliberately and understand the recovery implications.</p></div>
+
+    <h2>4. Framing controls: prevent unwanted embedding</h2>
+    <p>A page that can be embedded in an attacker-controlled frame may be exposed to clickjacking, where a user is tricked into interacting with a concealed or misleading interface. The modern control is CSP's <code>frame-ancestors</code> directive:</p>
+    <pre><code>Content-Security-Policy: frame-ancestors 'none'</code></pre>
+    <p>Use <code>'none'</code> when no site should frame the page, <code>'self'</code> when only the same origin should embed it, or an explicit allowlist when trusted framing is a product requirement. Unlike fetch directives, <code>frame-ancestors</code> does not fall back to <code>default-src</code> and cannot be delivered through a CSP meta element.</p>
+    <p><code>X-Frame-Options: DENY</code> or <code>SAMEORIGIN</code> remains useful as a compatibility fallback for older clients, but CSP <code>frame-ancestors</code> is the more expressive modern mechanism. Avoid conflicting values that make the intended policy unclear.</p>
+
+    <h2>5. MIME handling: X-Content-Type-Options</h2>
+    <p>The <code>Content-Type</code> response header identifies the media type of a resource. Browsers may perform MIME sniffing in some contexts, attempting to infer a type rather than relying solely on the declared one. Incorrect content types can create dangerous interpretation differences.</p>
+    <pre><code>Content-Type: text/plain; charset=utf-8
+X-Content-Type-Options: nosniff</code></pre>
+    <p><code>nosniff</code> tells browsers to respect the declared MIME type in relevant contexts rather than guessing. It does not fix a wrong <code>Content-Type</code>; serve the correct type for every resource, especially JavaScript, CSS, downloads, and user-uploaded content. Treat upload handling and content isolation as separate application controls.</p>
+
+    <h2>6. Referrer-Policy: control information sent to other sites</h2>
+    <p>When a browser makes a request, the <code>Referer</code> request header can disclose information about the page that initiated it. <code>Referrer-Policy</code> controls how much of that URL is sent. This is a privacy and information-exposure control, not an access-control mechanism.</p>
+    <pre><code>Referrer-Policy: strict-origin-when-cross-origin</code></pre>
+    <p>This policy generally preserves the full referrer for same-origin requests, sends only the origin for cross-origin HTTPS requests, and omits the referrer on a downgrade from HTTPS to HTTP. Applications handling sensitive paths or query parameters may choose a stricter policy, such as <code>no-referrer</code>, after checking analytics, identity, and integration requirements.</p>
+
+    <h2>7. Permissions-Policy: restrict selected browser features</h2>
+    <p><code>Permissions-Policy</code> allows a site to control whether selected browser features—such as camera, microphone, geolocation, or fullscreen—may be used by the document and embedded frames. For example:</p>
+    <pre><code>Permissions-Policy: camera=(), microphone=(), geolocation=()</code></pre>
+    <p>An empty allowlist disables the named feature for the document. Use this only when the application does not need that capability. Browser support and feature names can vary, so verify current compatibility and test the actual workflows. This policy does not replace the browser's permission prompt, operating-system controls, or application authorization.</p>
+
+    <h2>8. A few useful adjacent controls</h2>
+    <ul>
+      <li><strong>Cross-Origin-Opener-Policy (COOP):</strong> controls whether a document shares a browsing context group with cross-origin documents opened through certain navigation flows.</li>
+      <li><strong>Cross-Origin-Resource-Policy (CORP):</strong> lets a resource express which origins may load it in certain cross-origin contexts.</li>
+      <li><strong>Cross-Origin-Embedder-Policy (COEP):</strong> can require a document to opt in to loading cross-origin resources under defined rules; it can break integrations if deployed without inventory and testing.</li>
+    </ul>
+    <p>These controls are related to browser isolation and cross-origin behavior, but they solve different problems. Do not copy a blanket configuration without understanding the application's use of iframes, popups, third-party scripts, fonts, images, and APIs.</p>
+
+    <h2>9. A safe deployment workflow</h2>
+    <ol>
+      <li><strong>Inventory the application:</strong> identify page types, APIs, third-party origins, embedded content, authentication flows, uploads, and subdomains.</li>
+      <li><strong>Inspect actual responses:</strong> check representative routes and resource types, not only the homepage. Redirects, error pages, static assets, and application endpoints may have different headers.</li>
+      <li><strong>Start with low-risk controls:</strong> set correct content types and consider <code>nosniff</code> and a suitable referrer policy. Confirm compatibility with downloads and integrations.</li>
+      <li><strong>Design CSP from observed dependencies:</strong> use report-only mode where appropriate, review violations, and test complete user journeys before enforcement.</li>
+      <li><strong>Roll out HSTS cautiously:</strong> verify HTTPS coverage and certificate operations first. Expand max-age and subdomain scope only when operationally justified.</li>
+      <li><strong>Test in real browsers:</strong> inspect the Network and Console panels, test embedded pages, authentication, payment flows, media, and mobile layouts.</li>
+      <li><strong>Monitor after release:</strong> review CSP reports and application telemetry, document exceptions, and retest after significant frontend or infrastructure changes.</li>
+    </ol>
+
+    <h2>10. Inspect the headers yourself</h2>
+    <p>Use a normal GET request and print response headers while discarding the body:</p>
+    <pre><code>curl -sS -D - -o /dev/null https://example.com/</code></pre>
+    <p>To inspect a redirect response without automatically following it:</p>
+    <pre><code>curl -sS -D - -o /dev/null https://example.com/old-path</code></pre>
+    <p>To follow redirects and inspect the exchange, use:</p>
+    <pre><code>curl -sS -L -D - -o /dev/null https://example.com/</code></pre>
+    <p><code>-D -</code> writes response headers to standard output, <code>-o /dev/null</code> discards the response body on Unix-like systems, and <code>-L</code> follows redirects. A HEAD request using <code>-I</code> can be convenient, but some servers handle HEAD differently from GET; verify the response path that browsers actually use.</p>
+    <p>In browser DevTools, open the Network panel, select the document request, and inspect Response Headers. Then check the Console for CSP violations and other policy messages. A header's presence is only the beginning: confirm the browser applied the expected behavior.</p>
+
+    <h2>11. What a header assessment can—and cannot—prove</h2>
+    <p>A useful assessment records the exact URL, response status, redirect behavior, header value, and resource context. It distinguishes missing headers from malformed or overly permissive policies, and explains whether a control is relevant to that response. It should also account for browser support and application-specific exceptions.</p>
+    <p>It cannot prove that the application is free from XSS, clickjacking, broken access control, insecure session handling, or server-side vulnerabilities. Nor does a high score establish that the policy works for every route or browser. Security headers are one layer in a broader assessment.</p>
+    <div class="article-note"><p><strong>Key takeaway:</strong> Do not optimize for the number of headers present. Build policies around browser behavior and application requirements, deploy them safely, and validate the resulting behavior in real clients.</p></div>
+
+    <h2>Further reading</h2>
+    <ul>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers" target="_blank" rel="noopener noreferrer">MDN — HTTP response headers reference</a></li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy" target="_blank" rel="noopener noreferrer">MDN — Content-Security-Policy</a></li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy" target="_blank" rel="noopener noreferrer">MDN — Referrer-Policy</a></li>
+      <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html" target="_blank" rel="noopener noreferrer">OWASP — HTTP Headers Cheat Sheet</a></li>
+      <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html" target="_blank" rel="noopener noreferrer">OWASP — Content Security Policy Cheat Sheet</a></li>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc6797" target="_blank" rel="noopener noreferrer">RFC 6797 — HTTP Strict Transport Security (HSTS)</a></li>
+    </ul>
+    <p>For a measurement-oriented configuration review, see the ScaryNet <a href="../research/dns-security-assessment.html">DNS Security Assessment research</a> for an example of evidence-led assessment methodology. The local HTTP assessment exercise is maintained in the <a href="https://github.com/01xRezasec/Red-Team-Learning" target="_blank" rel="noopener noreferrer">Red-Team-Learning repository</a>.</p>
+  </article>
+  <a class="article-back" href="../blog.html">← Back to Blog</a>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>© 2026 ScaryNet. Built with curiosity and code.</p>
+    <p><a href="https://github.com/01xrezasec" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="../contact.html">Contact</a></p>
+  </div>
+</footer>
+</body>
+</html>
