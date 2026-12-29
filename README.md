@@ -19,6 +19,7 @@ The official ScaryNet website and portfolio: a public entry point to independent
 
 ## Featured work
 
+- [WebGuard](https://github.com/01xRezasec/WebGuard) — a passive HTTP/TLS security assessment tool for response headers, transport behavior, and bounded redirects.
 - [Linux Security Auditor](https://github.com/01xRezasec/linux-security-auditor) — a read-only utility focused on effective OpenSSH server configuration assessment.
 - [Red Team Learning](https://github.com/01xRezasec/Red-Team-Learning) — a separate workspace for authorized labs, methodology, and reproducible exercises.
 
@@ -38,6 +39,8 @@ The official ScaryNet website and portfolio: a public entry point to independent
 - `research/` — Research articles
 - `assets/css/` — Stylesheets
 - `assets/js/` — Site scripts
+
+Project source code is maintained in its own repository. This website is the discovery and portfolio layer, not a container for individual tools.
 
 ## Project principles
 
