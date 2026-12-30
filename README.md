@@ -13,7 +13,6 @@ The official ScaryNet website and portfolio: a public entry point to independent
 | [Projects](https://01xrezasec.github.io/projects.html) | Independent security engineering projects and their current status |
 | [Tools](https://01xrezasec.github.io/tools.html) | Security utilities, scope, usage, and documentation |
 | [Research](https://01xrezasec.github.io/research.html) | Technical analysis and evidence-based security notes |
-| [Blog](https://01xrezasec.github.io/blog.html) | Short-form technical writing and updates |
 | [About](https://01xrezasec.github.io/about.html) | ScaryNet's engineering principles and direction |
 | [Contact](https://01xrezasec.github.io/contact.html) | Contact and collaboration inquiries |
 
@@ -33,7 +32,6 @@ The official ScaryNet website and portfolio: a public entry point to independent
 - `projects.html` — Project index
 - `tools.html` — Tools index
 - `research.html` — Research index
-- `blog.html` — Blog
 - `about.html` — About ScaryNet
 - `contact.html` — Contact
 - `research/` — Research articles
