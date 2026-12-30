@@ -1,44 +1,34 @@
-document.addEventListener("DOMContentLoaded", () => {
-  // Smooth reveal animation
-  const elements = document.querySelectorAll(
-    ".project-card, .page-hero"
-  );
+(() => {
+  const toggle = document.querySelector('.menu-toggle');
+  const nav = document.querySelector('.nav-links');
 
-  if ("IntersectionObserver" in window) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12 }
-    );
+  if (toggle && nav) {
+    toggle.addEventListener('click', () => {
+      const isOpen = nav.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(isOpen));
+      toggle.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
+    });
 
-    elements.forEach((element) => {
-      element.classList.add("reveal");
-      observer.observe(element);
+    nav.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => {
+        nav.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', 'Open navigation');
+      });
     });
   }
 
-  // Active navigation link
-  const currentPage = window.location.pathname.split("/").pop() || "index.html";
+  const year = document.querySelector('[data-year]');
+  if (year) year.textContent = new Date().getFullYear();
 
-  document.querySelectorAll(".nav a").forEach((link) => {
-    const linkPage = link.getAttribute("href");
-
-    if (linkPage === currentPage) {
-      link.classList.add("active");
-    }
-  });
-
-  // Current year
-  document.querySelectorAll(".site-footer p").forEach((footer) => {
-    footer.innerHTML = footer.innerHTML.replace(
-      /© \d{4}/,
-      `© ${new Date().getFullYear()}`
-    );
-  });
-});
+  const typing = document.querySelector('[data-typing]');
+  if (typing) {
+    const phrase = typing.dataset.typing || '';
+    let index = 0;
+    const typeNext = () => {
+      typing.textContent = phrase.slice(0, index++);
+      if (index <= phrase.length) window.setTimeout(typeNext, 42);
+    };
+    window.setTimeout(typeNext, 500);
+  }
+})();
