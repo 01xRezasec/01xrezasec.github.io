@@ -15,4 +15,16 @@
   <url><loc>https://01xrezasec.github.io/services/red-team-assessment.html</loc></url>
   <url><loc>https://01xrezasec.github.io/services/security-tool-development.html</loc></url>
   <url><loc>https://01xrezasec.github.io/services/cybersecurity-consulting.html</loc></url>
+  <url><loc>https://01xrezasec.github.io/academy/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-01.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-02.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-03.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-04.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-05.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-06.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-07.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-08.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-09.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://01xrezasec.github.io/academy/sem/lesson-10.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
 </urlset>
