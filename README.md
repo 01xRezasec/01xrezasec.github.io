@@ -1,52 +1,31 @@
-# ScaryNet — Official Website
+# ScaryNet
 
 **Think. Build. Secure.**
 
-The official ScaryNet website and portfolio: a public entry point to independent security tools, controlled research, and technical writing.
+ScaryNet is an independent cybersecurity practice focused on practical security research, security engineering, and authorized project work.
 
-<https://01xrezasec.github.io/>
+Website: https://01xrezasec.github.io/
 
-## Explore ScaryNet
+## Website structure
 
-| Section | What visitors can find |
-|---|---|
-| [Projects](https://01xrezasec.github.io/projects.html) | Independent security engineering projects and their current status |
-| [Tools](https://01xrezasec.github.io/tools.html) | Security utilities, scope, usage, and documentation |
-| [Research](https://01xrezasec.github.io/research.html) | Technical analysis and evidence-based security notes |
-| [About](https://01xrezasec.github.io/about.html) | ScaryNet's engineering principles and direction |
-| [Contact](https://01xrezasec.github.io/contact.html) | Contact and collaboration inquiries |
+- **Home** — ScaryNet introduction, focus areas, and selected open-source builds.
+- **Research** — technical notes, security analysis, and research principles.
+- **Contact / Hire** — project inquiries and collaboration requests.
 
-## Featured work
+## Design and implementation
 
-- [WebGuard](https://github.com/01xRezasec/WebGuard) — a passive HTTP/TLS security assessment tool for response headers, transport behavior, and bounded redirects.
-- [Linux Security Auditor](https://github.com/01xRezasec/linux-security-auditor) — a read-only utility focused on effective OpenSSH server configuration assessment.
-- [Red Team Learning](https://github.com/01xRezasec/Red-Team-Learning) — a separate workspace for authorized labs, methodology, and reproducible exercises.
+The website uses a lightweight static stack:
 
-## Featured research
+- HTML
+- CSS
+- Vanilla JavaScript
+- Responsive terminal-inspired interface
+- No frontend framework or build step
 
-- [HTTP Security Headers: A Practical Security Analysis](https://01xrezasec.github.io/research/http-security-headers.html)
+## Contact
 
-## Repository structure
+scarynet3@gmail.com
 
-- `index.html` — Home page
-- `projects.html` — Project index
-- `tools.html` — Tools index
-- `research.html` — Research index
-- `about.html` — About ScaryNet
-- `contact.html` — Contact
-- `research/` — Research articles
-- `assets/css/` — Stylesheets
-- `assets/js/` — Site scripts
+GitHub: https://github.com/01xRezasec
 
-Project source code is maintained in its own repository. This website is the discovery and portfolio layer, not a container for individual tools.
-
-## Project principles
-
-ScaryNet prioritizes practical cybersecurity, careful engineering, reproducible testing, and transparent documentation. Each project remains independently scoped and maintained. Published pages should distinguish implemented, experimental, planned, and released capabilities.
-
-## Maintainer
-
-**ScaryNet** — created and maintained by **Reza Mahmoudi**.
-
-- GitHub: <https://github.com/01xRezasec>
-- Contact: scarynet3@gmail.com
+© ScaryNet
