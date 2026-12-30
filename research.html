@@ -1,98 +1,36 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cybersecurity Research & Technical Analysis | ScaryNet</title>
-  <meta name="description" content="Evidence-led ScaryNet research on HTTP security headers, DNS security configuration, and practical defensive security assessment.">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Research & Technical Notes — ScaryNet</title>
+  <meta name="description" content="ScaryNet technical research into web security, DNS configuration, Linux security, and practical defensive engineering.">
   <link rel="canonical" href="https://01xrezasec.github.io/research.html">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="ScaryNet">
-  <meta property="og:title" content="Cybersecurity Research & Technical Analysis | ScaryNet">
-  <meta property="og:description" content="Evidence-led ScaryNet research on HTTP security headers, DNS security configuration, and practical defensive security assessment.">
-  <meta property="og:url" content="https://01xrezasec.github.io/research.html">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Cybersecurity Research & Technical Analysis | ScaryNet">
-  <meta name="twitter:description" content="Evidence-led ScaryNet research on HTTP security headers, DNS security configuration, and practical defensive security assessment.">
+  <meta name="theme-color" content="#050906">
   <link rel="stylesheet" href="assets/css/style.css">
-  <style>
-    .research-intro { max-width: 760px; }
-    .research-card { display: flex; flex-direction: column; min-height: 310px; }
-    .research-card .tag { align-self: flex-start; margin-top: 0; }
-    .research-card p { margin-bottom: 12px; }
-    .research-card a { color: var(--red); font-size: 13px; font-weight: 700; margin-top: auto; padding-top: 18px; }
-    .research-card a:hover { color: #ff7b85; }
-    .research-principles { border-top: 1px solid var(--border); padding: 55px 0 90px; }
-    .research-principles h2 { font: 600 clamp(28px, 4vw, 42px) 'Space Grotesk', sans-serif; margin-bottom: 15px; }
-    .research-principles p { max-width: 760px; color: var(--muted); font-size: 14px; line-height: 1.9; }
-    .research-principles ul { color: var(--muted); padding-left: 22px; margin-top: 18px; font-size: 13px; line-height: 2; }
-  </style>
 </head>
 <body>
-<header class="site-header">
-  <div class="container nav-wrapper">
-    <a href="index.html" class="logo">Scary<span>Net</span></a>
-    <nav class="nav">
-      <a href="index.html">Home</a>
-      <a href="projects.html">Projects</a>
-      <a href="tools.html">Tools</a>
-      <a href="research.html" class="active">Research</a>
-      <a href="about.html">About</a>
-      <a href="contact.html">Contact</a>
-    </nav>
-  </div>
-</header>
+  <div class="noise" aria-hidden="true"></div>
+  <header class="topbar"><div class="wrap nav-wrap">
+    <a class="brand" href="index.html"><span class="brand-mark">[</span>SCARY<span class="green">NET</span><span class="brand-mark">]</span></a>
+    <button class="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="nav-links" aria-label="Main navigation"><a href="index.html">Home</a><a class="active" href="research.html">Research</a><a href="contact.html">Contact / Hire</a></nav>
+  </div></header>
+  <main>
+    <section class="page-hero wrap"><p class="eyebrow"><span class="pulse"></span> SCARYNET / KNOWLEDGE BASE</p><p class="terminal-line"><span class="prompt">root@scarynet:~$</span> ls ./research</p><h1>Research<span class="green">.</span></h1><p class="hero-text">Technical notes, security analysis, and experiments. Every conclusion should be traceable to evidence, and every limitation should be visible.</p><div class="page-meta">DIRECTORY: /research <span>·</span> ACCESS: PUBLIC <span>·</span> FORMAT: TECHNICAL</div></section>
 
-<main class="container">
-  <section class="page-hero research-intro">
-    <p class="eyebrow">SCARYNET / TECHNICAL RESEARCH</p>
-    <h1>Research<span>.</span></h1>
-    <p>Technical analysis grounded in observable evidence, reproducible methods and clearly stated limitations. Each publication distinguishes configuration signals from confirmed security impact.</p>
-  </section>
+    <section class="section wrap research-content">
+      <div class="section-head"><p class="eyebrow">01 / PUBLISHED WORK</p><h2>Field <span class="green">notes.</span></h2><p class="section-intro">A selection of focused research topics and practical security investigations.</p></div>
+      <div class="research-list">
+        <article class="research-entry"><div class="research-number">01</div><div class="research-main"><div class="entry-meta"><span>WEB SECURITY</span><span>TECHNICAL ANALYSIS</span></div><h3>HTTP Security Headers</h3><p>A practical review of browser security controls including Content Security Policy, HSTS, framing protections, content-type handling, and Referrer-Policy. Focus: what each control helps prevent—and what it cannot guarantee.</p><div class="entry-tags"><span>CSP</span><span>HSTS</span><span>HTTP</span><span>DEFENSE</span></div></div><div class="entry-state">RESEARCH<br><b>01</b></div></article>
+        <article class="research-entry"><div class="research-number">02</div><div class="research-main"><div class="entry-meta"><span>DNS SECURITY</span><span>CONFIGURATION REVIEW</span></div><h3>DNS Security Assessment</h3><p>A bounded methodology for reviewing SPF, DMARC, DKIM selectors, CAA, and DNSSEC signals. The analysis emphasizes careful interpretation of DNS responses and avoiding unsupported conclusions.</p><div class="entry-tags"><span>DNS</span><span>SPF</span><span>DMARC</span><span>DNSSEC</span></div></div><div class="entry-state">RESEARCH<br><b>02</b></div></article>
+        <article class="research-entry"><div class="research-number">03</div><div class="research-main"><div class="entry-meta"><span>LINUX SECURITY</span><span>ONGOING INVESTIGATION</span></div><h3>Effective OpenSSH Configuration</h3><p>Examining how effective sshd configuration, Match blocks, runtime context, and configuration evidence affect the accuracy of Linux security assessments.</p><div class="entry-tags"><span>LINUX</span><span>SSH</span><span>AUDITING</span></div><a class="entry-link" href="https://github.com/01xRezasec/linux-security-auditor" target="_blank" rel="noopener noreferrer">View related project ↗</a></div><div class="entry-state">IN PROGRESS<br><b>03</b></div></article>
+      </div>
+    </section>
 
-  <section class="project-grid">
-    <article class="project-card research-card">
-      <span class="tag">PUBLISHED · WEB SECURITY</span>
-      <h3>HTTP Security Headers: A Practical Security Analysis</h3>
-      <p>How CSP, HSTS, content-type controls, framing protections and Referrer-Policy contribute to browser-side defense—and where their limits begin.</p>
-      <a href="research/http-security-headers.html">Read technical analysis ↗</a>
-    </article>
-
-    <article class="project-card research-card">
-      <span class="tag">PUBLISHED · DNS & EMAIL SECURITY</span>
-      <h3>DNS Security Assessment: Evidence, Scope and Limitations</h3>
-      <p>A bounded review of SPF, DMARC, explicit DKIM selectors, CAA and resolver-provided DNSSEC signals, including how to avoid false conclusions from DNS errors.</p>
-      <a href="research/dns-security-assessment.html">Read technical analysis ↗</a>
-    </article>
-
-    <article class="project-card research-card">
-      <span class="tag">IN DEVELOPMENT · LINUX SECURITY</span>
-      <h3>Evaluating Effective OpenSSH Configuration</h3>
-      <p>Research into effective sshd policy, connection-specific Match rules, evidence quality and the difference between a configuration finding and a demonstrated attack path.</p>
-      <a href="https://github.com/01xRezasec/linux-security-auditor" target="_blank" rel="noopener noreferrer">Explore the related project ↗</a>
-    </article>
-  </section>
-
-  <section class="research-principles">
-    <p class="eyebrow">RESEARCH STANDARD</p>
-    <h2>Evidence before conclusions.</h2>
-    <p>ScaryNet research aims to be useful to practitioners—not merely descriptive. Findings are tied to observable evidence, assessment scope is explicit, and limitations are documented alongside recommendations.</p>
-    <ul>
-      <li>Reproducible methods and clearly stated prerequisites.</li>
-      <li>Conservative severity and careful separation of signal from impact.</li>
-      <li>Privacy-aware evidence handling and sanitized examples.</li>
-      <li>Actionable remediation with verification guidance.</li>
-      <li>No claim of exploitability without appropriate validation.</li>
-    </ul>
-  </section>
-</main>
-
-<footer class="site-footer">
-  <div class="container">
-    <p>© 2026 ScaryNet. Built with curiosity and code.</p>
-    <p><a href="https://github.com/01xrezasec" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="contact.html">Contact</a></p>
-  </div>
-</footer>
-<script src="assets/js/main.js"></script>
+    <section class="section section-border"><div class="wrap principles"><div><p class="eyebrow">02 / RESEARCH PRINCIPLES</p><h2>Evidence over <span class="green">assumption.</span></h2></div><div class="principle-list"><p><b>01</b> Reproducible methods and explicit scope.</p><p><b>02</b> Clear separation between observations, risks, and confirmed impact.</p><p><b>03</b> Sanitized examples and privacy-aware evidence handling.</p><p><b>04</b> Practical remediation and verification guidance.</p><p><b>05</b> No exploitability claims without appropriate validation.</p></div></div></section>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner"><a class="brand" href="index.html"><span class="brand-mark">[</span>SCARY<span class="green">NET</span><span class="brand-mark">]</span></a><span>THINK. BUILD. SECURE.</span><span>© <span data-year>2026</span> SCARYNET</span></div></footer>
+  <script src="assets/js/main.js"></script>
 </body>
 </html>
