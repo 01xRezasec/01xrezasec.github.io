@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScaryNet PathFinder — Red Team Attack Path & Exposure Analysis</title>
+  <meta name="description" content="ScaryNet PathFinder is an offline-first, scope-controlled CLI for authorized Red Team exposure analysis, evidence-backed attack-path modeling, and explainable reporting.">
+  <link rel="canonical" href="https://01xrezasec.github.io/pathfinder.html">
+  <meta name="theme-color" content="#050906">
+  <meta property="og:type" content="product">
+  <meta property="og:site_name" content="ScaryNet">
+  <meta property="og:title" content="ScaryNet PathFinder — Evidence-led attack-path analysis">
+  <meta property="og:description" content="Map approved exposure observations and reviewed access relationships into a provenance-aware graph. Offline-first. Scope-controlled. Evidence-led.">
+  <meta property="og:url" content="https://01xrezasec.github.io/pathfinder.html">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    .product-hero{padding-top:88px;padding-bottom:74px}
+    .product-hero h1{font-size:clamp(54px,7vw,86px);max-width:900px}
+    .product-kicker{display:flex;gap:9px;flex-wrap:wrap;margin:25px 0 0}
+    .product-kicker span,.product-meta span{font-size:9px;letter-spacing:.08em;color:var(--green);border:1px solid var(--line);padding:6px 10px}
+    .product-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}
+    .product-meta span{color:var(--dim);border:0;padding:0}
+    .product-meta b{color:var(--text);font-weight:500}
+    .product-overview{display:grid;grid-template-columns:1.15fr .85fr;gap:45px;align-items:start}
+    .product-overview h2,.product-section h2{font:600 clamp(28px,3.5vw,42px)/1.15 var(--display);letter-spacing:-.05em;margin:0 0 18px}
+    .product-overview p,.product-section>p{color:var(--muted);font-size:12px;line-height:2}
+    .product-console{background:#070f09;border:1px solid #24452e;padding:22px 24px;color:var(--muted);font-size:10px;line-height:2;overflow-wrap:anywhere}
+    .product-console b{color:var(--green);font-weight:500}
+    .product-console .console-dim{color:var(--dim)}
+    .product-section{padding-top:75px;padding-bottom:78px}
+    .product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
+    .product-card{padding:23px 22px;background:linear-gradient(145deg,rgba(13,23,17,.92),rgba(7,13,9,.8));border:1px solid var(--line)}
+    .product-card small{color:var(--green);font-size:9px;letter-spacing:.1em}
+    .product-card h3{font:600 17px var(--display);margin:13px 0 8px}
+    .product-card p{color:var(--muted);font-size:11px;line-height:1.9;margin:0}
+    .product-steps{counter-reset:step;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:28px}
+    .product-step{border-top:1px solid var(--green);padding:17px 14px 10px 0}
+    .product-step b{display:block;color:var(--green);font:600 22px var(--display);margin-bottom:12px}
+    .product-step strong{display:block;font:600 13px var(--display);margin-bottom:7px}
+    .product-step p{color:var(--muted);font-size:10px;line-height:1.8;margin:0}
+    .product-boundaries{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:28px}
+    .product-boundaries>div{border:1px solid var(--line);padding:22px}
+    .product-boundaries h3{font:600 16px var(--display);margin:0 0 12px}
+    .product-boundaries ul{padding-left:18px;margin:0;color:var(--muted);font-size:11px;line-height:2}
+    .download-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:25px}
+    .download-link{display:flex;justify-content:space-between;gap:15px;align-items:center;padding:15px 17px;border:1px solid var(--line);text-decoration:none;color:var(--text);font-size:11px}
+    .download-link:hover{border-color:var(--green);color:var(--green)}
+    .download-link small{display:block;color:var(--dim);font-size:9px;margin-top:4px}
+    .product-note{font-size:10px!important;color:var(--dim)!important;margin-top:18px}
+    @media(max-width:800px){.product-overview{grid-template-columns:1fr}.product-grid{grid-template-columns:repeat(2,1fr)}.product-steps{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:560px){.product-hero{padding-top:65px}.product-grid,.product-steps,.product-boundaries,.download-grid{grid-template-columns:1fr}.product-section{padding-top:58px;padding-bottom:60px}}
+  </style>
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <header class="topbar"><div class="wrap nav-wrap">
+    <a class="brand" href="index.html" aria-label="ScaryNet home"><span class="brand-mark">[</span>SCARY<span class="green">NET</span><span class="brand-mark">]</span></a>
+    <button class="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="nav-links" aria-label="Main navigation"><a href="index.html">Home</a><a href="research.html">Research</a><a class="active" href="tools.html">Tools</a><a href="contact.html">Contact / Hire</a></nav>
+  </div></header>
+  <main>
+    <section class="page-hero wrap product-hero">
+      <p class="eyebrow"><span class="pulse"></span> SCARYNET / RED TEAM ENGINEERING</p>
+      <p class="terminal-line"><span class="prompt">root@scarynet:~$</span> pathfinder --version</p>
+      <h1>See the relationships.<br><span class="green">Understand the path.</span></h1>
+      <p class="hero-text">ScaryNet PathFinder is an offline-first command-line tool for authorized Red Team engagements. It turns scoped asset observations and independently reviewed access evidence into a structured graph—then analyzes candidate paths to agreed objectives with traceable provenance and explicit confidence.</p>
+      <div class="product-kicker"><span>v1.0.0 RELEASED</span><span>GO / CLI</span><span>OFFLINE-FIRST</span><span>READ-ONLY COLLECTION</span><span>MIT LICENSE</span></div>
+      <div class="product-meta"><span>PRODUCT <b>PathFinder</b></span><span>·</span><span>MAINTAINER <b>ScaryNet</b></span><span>·</span><span>VERSION <b>1.0.0</b></span></div>
+      <div class="hero-actions" style="margin-top:30px">
+        <a class="btn btn-primary" href="https://github.com/01xRezasec/scarynet-pathfinder/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer">Download v1.0.0 <span>↗</span></a>
+        <a class="btn btn-ghost" href="https://github.com/01xRezasec/scarynet-pathfinder" target="_blank" rel="noopener noreferrer">View source <span>↗</span></a>
+      </div>
+    </section>
+
+    <section class="section section-border">
+      <div class="wrap product-overview">
+        <div><p class="eyebrow">01 / THE PROBLEM</p><h2>An asset list is not an <span class="green">attack path.</span></h2><p>Security assessments often produce disconnected inventories, DNS records, service observations, identity exports, and screenshots. Those artifacts are useful—but proximity, shared infrastructure, or a resolved address do not establish that one identity can access another system.</p><p>PathFinder keeps these facts separate. It preserves where observations came from, models structural relationships without treating them as access, and only traverses relationships that have been explicitly reviewed and marked as eligible for candidate-path analysis.</p></div>
+        <div class="product-console" aria-label="Example PathFinder analysis output"><span class="console-dim"># illustrative synthetic scenario</span><br><b>$</b> pathfinder analyze --input engagement.json --format text<br><br>ScaryNet PathFinder<br>Nodes: 5&nbsp; | Relationships: 4<br>Candidate paths: 1<br><br><b>ENTRY</b> Remote Access Gateway<br> &nbsp; ↓ authenticated-session<br>Support Operator<br> &nbsp; ↓ application-role<br>Internal Application<br> &nbsp; ↓ service-execution-context<br>Application Service Identity<br> &nbsp; ↓ database-connectivity<br><b>OBJECTIVE</b> Customer Database<br><br><span class="console-dim">Confidence: ~65% · Priority: 65/100</span><br><span class="console-dim">Synthetic demonstration data only.</span></div>
+      </div>
+    </section>
+
+    <section class="section wrap product-section">
+      <p class="eyebrow">02 / CORE CAPABILITIES</p><h2>From scoped observations to <span class="green">reviewable analysis.</span></h2>
+      <p class="section-intro">PathFinder combines bounded collection, normalized graph data, evidence-aware relationship modeling, and explainable reporting in one focused CLI.</p>
+      <div class="product-grid">
+        <article class="product-card"><small>01 / INVENTORY</small><h3>Local Linux inventory</h3><p>Read-only collection of host and OS metadata, interfaces, addresses, routes, listening sockets, and visible processes, with provenance and collection limits.</p></article>
+        <article class="product-card"><small>02 / SEEDS & SCOPE</small><h3>Controlled discovery inputs</h3><p>Normalize domains, URLs, IPs, CIDRs, ASNs, and organization labels, then compare eligible seeds against an explicit engagement scope.</p></article>
+        <article class="product-card"><small>03 / PASSIVE OBSERVATIONS</small><h3>Exposure context</h3><p>Bounded DNS, TLS, HTTP, Certificate Transparency, RDAP, and public routing observations for explicitly approved inputs—without port scanning or exploitation.</p></article>
+        <article class="product-card"><small>04 / GRAPH MODEL</small><h3>Provenance-aware assets</h3><p>Stable asset identities and source metadata preserve the collector, method, timestamp, and evidence behind each observation.</p></article>
+        <article class="product-card"><small>05 / RELATIONSHIP REVIEW</small><h3>Evidence-backed access edges</h3><p>Import reviewed assertions backed by SHA-256-verified artifacts. Correlation and topology remain distinct from access transitions.</p></article>
+        <article class="product-card"><small>06 / REPORTING</small><h3>Explainable candidate paths</h3><p>Bounded path analysis with evidence references, confidence, priority, and text, JSON, or standalone HTML reports.</p></article>
+      </div>
+    </section>
+
+    <section class="section section-border">
+      <div class="wrap product-section">
+        <p class="eyebrow">03 / WORKFLOW</p><h2>A disciplined assessment <span class="green">pipeline.</span></h2>
+        <div class="product-steps">
+          <div class="product-step"><b>01</b><strong>Define the scope</strong><p>Prepare explicit approved domains, URLs, IPs, CIDRs, or ASNs. An organization label alone grants no authorization.</p></div>
+          <div class="product-step"><b>02</b><strong>Collect or import</strong><p>Run bounded local/passive collectors or import trusted inventory and observation data.</p></div>
+          <div class="product-step"><b>03</b><strong>Review relationships</strong><p>Keep structural correlations separate. Add access transitions only when supported by reviewed evidence.</p></div>
+          <div class="product-step"><b>04</b><strong>Analyze and report</strong><p>Generate candidate paths to defined objectives, inspect supporting evidence, and validate conclusions independently.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap product-section">
+      <p class="eyebrow">04 / ENGINEERING GUARANTEES</p><h2>Conservative by <span class="green">design.</span></h2>
+      <div class="product-boundaries">
+        <div><h3>What PathFinder does</h3><ul><li>Reads local Linux inventory without modifying the host.</li><li>Uses explicit scope checks for eligible passive collection.</li><li>Preserves provenance and evidence references.</li><li>Requires explicit path eligibility for traversable access edges.</li><li>Bounds candidate-path analysis and report output.</li><li>Verifies evidence artifact digests during relationship import.</li></ul></div>
+        <div><h3>What PathFinder does not claim</h3><ul><li>It is not an exploit framework or vulnerability scanner.</li><li>It does not infer access from DNS, certificates, shared IPs, or topology.</li><li>It does not prove ownership, authorization, or exploitability.</li><li>It does not enumerate CIDR hosts or scan remote ports.</li><li>It is not a complete organization-wide asset inventory.</li><li>It does not verify the semantic truth of supplied evidence.</li></ul></div>
+      </div>
+      <p class="product-note">The local inventory collector currently targets Linux. Windows AMD64 binaries are published for supported CLI workflows; the Linux-specific local collector is not represented as a Windows inventory feature. Remote, Windows/Active Directory, network-device, and cloud inventory require separately configured collectors or trusted imports.</p>
+    </section>
+
+    <section class="section section-border">
+      <div class="wrap product-section">
+        <p class="eyebrow">05 / RELEASES & DOCUMENTATION</p><h2>Start with <span class="green">v1.0.0.</span></h2>
+        <p class="section-intro">Download the package for your platform, verify its checksum, and follow the repository documentation for installation, input formats, and the synthetic end-to-end walkthrough.</p>
+        <div class="download-grid">
+          <a class="download-link" href="https://github.com/01xRezasec/scarynet-pathfinder/releases/download/v1.0.0/pathfinder_v1.0.0_linux_amd64.tar.gz"><span>Linux · AMD64<small>tar.gz package</small></span><span>↗</span></a>
+          <a class="download-link" href="https://github.com/01xRezasec/scarynet-pathfinder/releases/download/v1.0.0/pathfinder_v1.0.0_linux_arm64.tar.gz"><span>Linux · ARM64<small>tar.gz package</small></span><span>↗</span></a>
+          <a class="download-link" href="https://github.com/01xRezasec/scarynet-pathfinder/releases/download/v1.0.0/pathfinder_v1.0.0_windows_amd64.zip"><span>Windows · AMD64<small>zip package</small></span><span>↗</span></a>
+          <a class="download-link" href="https://github.com/01xRezasec/scarynet-pathfinder/releases/download/v1.0.0/SHA256SUMS"><span>SHA256SUMS<small>Release integrity manifest</small></span><span>↗</span></a>
+        </div>
+        <div class="hero-actions" style="margin-top:25px">
+          <a class="btn btn-primary" href="https://github.com/01xRezasec/scarynet-pathfinder" target="_blank" rel="noopener noreferrer">Documentation & source <span>↗</span></a>
+          <a class="btn btn-ghost" href="https://github.com/01xRezasec/scarynet-pathfinder/blob/main/docs/DEMO-WALKTHROUGH.md" target="_blank" rel="noopener noreferrer">Run the synthetic demo <span>↗</span></a>
+        </div>
+        <p class="product-note">The demo uses fabricated assets and evidence. Its candidate path demonstrates the analysis workflow; it is not a finding about a real environment. Confidence and priority are analytical aids, not probabilities of compromise.</p>
+      </div>
+    </section>
+
+    <section class="wrap cta-section"><div class="cta-panel"><p class="eyebrow">06 / SCARYNET ENGINEERING</p><h2>Evidence first.<br><span class="green">Assumptions last.</span></h2><p>ScaryNet PathFinder is developed by Reza Mahmoudi as an independent security engineering project.</p><a class="btn btn-primary" href="https://github.com/01xRezasec/scarynet-pathfinder" target="_blank" rel="noopener noreferrer">Explore PathFinder <span>↗</span></a><span class="cta-watermark">[ PATHFINDER ]</span></div></section>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner"><a class="brand" href="index.html"><span class="brand-mark">[</span>SCARY<span class="green">NET</span><span class="brand-mark">]</span></a><span>THINK. BUILD. SECURE.</span><span>© <span data-year>2027</span> SCARYNET</span></div></footer>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
