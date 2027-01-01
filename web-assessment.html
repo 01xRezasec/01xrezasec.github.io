@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Assessment v1.1.0 — ScaryNet</title>
+  <meta name="description" content="ScaryNet Web Assessment v1.1.0: an interactive low-impact HTTP, TLS, cookie, CORS and security.txt assessment CLI for authorized public websites.">
+  <link rel="canonical" href="https://01xrezasec.github.io/web-assessment.html">
+  <meta name="theme-color" content="#050906">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ScaryNet">
+  <meta property="og:title" content="ScaryNet Web Assessment v1.1.0">
+  <meta property="og:description" content="A focused, low-impact HTTP and TLS configuration assessment CLI for authorized targets.">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    .wa-section{padding-top:65px;padding-bottom:65px}.wa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:25px}
+    .wa-card{border:1px solid var(--line);background:rgba(10,18,12,.8);padding:22px}.wa-card small{color:var(--green);font-size:9px;letter-spacing:.12em}.wa-card h3{font:600 16px var(--display);margin:12px 0 8px}.wa-card p,.wa-section>p{font-size:11px;line-height:1.9;color:var(--muted)}
+    .wa-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:25px}.wa-step{border-top:1px solid var(--green);padding:15px 8px 0 0}.wa-step b{font:600 22px var(--display);color:var(--green)}.wa-step p{font-size:10px;line-height:1.8;color:var(--muted)}
+    .wa-columns{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:25px}.wa-panel{border:1px solid var(--line);padding:22px}.wa-panel h3{font:600 16px var(--display);margin:0 0 12px}.wa-panel ul{padding-left:18px;color:var(--muted);font-size:11px;line-height:2}
+    .wa-code{background:#070f09;border:1px solid #24452e;padding:18px;color:var(--muted);font-size:10px;line-height:1.9;overflow-wrap:anywhere;white-space:pre-wrap}.wa-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+    .wa-note{border-left:2px solid var(--green);padding:12px 16px;background:rgba(20,40,25,.25);font-size:10px;line-height:1.9;color:var(--muted);margin-top:20px}
+    @media(max-width:800px){.wa-grid{grid-template-columns:repeat(2,1fr)}.wa-steps{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:560px){.wa-grid,.wa-columns,.wa-steps{grid-template-columns:1fr}.wa-section{padding-top:50px;padding-bottom:50px}}
+  </style>
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <header class="topbar"><div class="wrap nav-wrap">
+    <a class="brand" href="index.html"><span class="brand-mark">[</span>SCARY<span class="green">NET</span><span class="brand-mark">]</span></a>
+    <button class="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="nav-links" aria-label="Main navigation"><a href="index.html">Home</a><a href="research.html">Research</a><a class="active" href="tools.html">Tools</a><a href="contact.html">Contact / Hire</a></nav>
+  </div></header>
+  <main>
+    <section class="page-hero wrap">
+      <p class="eyebrow"><span class="pulse"></span> SCARYNET / WEB SECURITY TOOLING</p>
+      <p class="terminal-line"><span class="prompt">root@scarynet:~$</span> swa --version</p>
+      <h1>Web <span class="green">Assessment.</span></h1>
+      <p class="hero-text">An interactive, low-impact assessment of externally visible HTTP security configuration. Review selected HTTP policies, TLS metadata, cookie attributes, CORS response behavior, and security.txt on a public target you own or are explicitly authorized to assess.</p>
+      <div class="page-meta">RELEASE: v1.1.0 <span>·</span> PYTHON 3.11+ <span>·</span> WINDOWS / LINUX <span>·</span> HTML + JSON</div>
+      <div class="wa-links">
+        <a class="btn btn-primary" href="https://github.com/01xRezasec/web-assessment/releases/tag/v1.1.0" target="_blank" rel="noopener noreferrer">Download v1.1.0 <span>↗</span></a>
+        <a class="btn btn-ghost" href="https://github.com/01xRezasec/web-assessment" target="_blank" rel="noopener noreferrer">Source on GitHub <span>↗</span></a>
+        <a class="btn btn-ghost" href="https://github.com/01xRezasec/web-assessment/blob/main/docs/USER-GUIDE.md" target="_blank" rel="noopener noreferrer">Full user guide <span>↗</span></a>
+      </div>
+    </section>
+    <section class="section section-border"><div class="wrap wa-section">
+      <p class="eyebrow">01 / PURPOSE</p><h2>What does it <span class="green">actually do?</span></h2>
+      <p>SWA takes one hostname or URL, normalizes it to HTTPS, validates the public destination, and asks the operator to confirm authorization before network activity. It then performs a bounded set of GET requests, evaluates selected externally visible controls, and writes a timestamped HTML report and a matching JSON report. It is intended for quick configuration review and evidence collection—not to claim that an application is secure or exploitable.</p>
+      <div class="wa-grid">
+        <article class="wa-card"><small>01 / HTTP POLICY</small><h3>CSP &amp; HSTS semantics</h3><p>Reviews selected CSP core directives, wildcard and unsafe source signals, duplicate directives, HSTS max-age and selected directive consistency.</p></article>
+        <article class="wa-card"><small>02 / DISCLOSURE</small><h3>Technology banners</h3><p>Identifies public Server and X-Powered-By response-header disclosure for operator review.</p></article>
+        <article class="wa-card"><small>03 / COOKIES</small><h3>Cookie configuration</h3><p>Checks Secure, HttpOnly, SameSite, selected duplicate and scope attributes, and __Host- / __Secure- prefix constraints. Names and values are redacted.</p></article>
+        <article class="wa-card"><small>04 / TLS</small><h3>Connection metadata</h3><p>Reports the negotiated TLS protocol, peer certificate validity dates, available SAN and issuer metadata, and expiry window.</p></article>
+        <article class="wa-card"><small>05 / CORS</small><h3>Controlled response probe</h3><p>Sends one additional same-scope HTTPS GET with a reserved synthetic Origin to inspect reflected-origin and wildcard/credentials inconsistencies.</p></article>
+        <article class="wa-card"><small>06 / RFC 9116</small><h3>security.txt review</h3><p>Checks the well-known resource, content type, UTF-8, Contact, Expires and optional Canonical fields with a 64 KiB read limit.</p></article>
+      </div>
+    </div></section>
+    <section class="section wrap wa-section">
+      <p class="eyebrow">02 / FIRST RUN</p><h2>From download to <span class="green">first report.</span></h2>
+      <div class="wa-steps">
+        <div class="wa-step"><b>01</b><p>Install Python 3.11 or newer on Windows or Linux.</p></div>
+        <div class="wa-step"><b>02</b><p>Download the v1.1.0 Python wheel from the official GitHub release.</p></div>
+        <div class="wa-step"><b>03</b><p>Create a virtual environment, install the wheel, and launch the swa command.</p></div>
+        <div class="wa-step"><b>04</b><p>Select Start assessment, enter your authorized public hostname, and confirm scope.</p></div>
+        <div class="wa-step"><b>05</b><p>Review findings and open the HTML and JSON reports saved under reports/.</p></div>
+      </div>
+      <div class="wa-columns">
+        <div class="wa-panel"><h3>Windows · PowerShell</h3><div class="wa-code">py -3 -m venv .venv
+.\\.venv\\Scripts\\python.exe -m pip install .\\scarynet_web_assessment-1.1.0-py3-none-any.whl
+.\\.venv\\Scripts\\swa.exe</div></div>
+        <div class="wa-panel"><h3>Linux · Bash</h3><div class="wa-code">python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install ./scarynet_web_assessment-1.1.0-py3-none-any.whl
+swa</div></div>
+      </div>
+      <p class="wa-note">The wheel is a Python package, not a standalone executable. Reports are saved in a reports/ directory under the terminal's current working directory. Change to the folder where you want the reports before launching SWA.</p>
+      <div class="wa-links"><a class="btn btn-primary" href="https://github.com/01xRezasec/web-assessment/blob/main/docs/QUICK-START.md" target="_blank" rel="noopener noreferrer">Quick Start <span>↗</span></a><a class="btn btn-ghost" href="https://github.com/01xRezasec/web-assessment/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">Troubleshooting <span>↗</span></a></div>
+    </section>
+    <section class="section section-border"><div class="wrap wa-section">
+      <p class="eyebrow">03 / SCOPE &amp; LIMITATIONS</p><h2>Know the <span class="green">boundaries.</span></h2>
+      <div class="wa-columns">
+        <div class="wa-panel"><h3>Included behavior</h3><ul><li>Public destinations only; localhost, single-label hostnames, and non-global IPs are rejected.</li><li>Standard input ports 80 and 443 only; assessment uses HTTPS on port 443.</li><li>DNS results are validated and connections are pinned to the validated public IP set.</li><li>Maximum three redirects, restricted to HTTPS on the original hostname and port 443.</li><li>Low-impact GET requests, including one controlled CORS probe and a bounded security.txt read.</li><li>TLS certificate and hostname verification remain enabled.</li></ul></div>
+        <div class="wa-panel"><h3>Not included</h3><ul><li>No crawling, endpoint enumeration, or port scanning.</li><li>No login, credential testing, or authenticated application review.</li><li>No brute force, fuzzing, exploitation, or injection testing.</li><li>No form submission or state-changing requests.</li><li>No internal network, localhost, or private-IP assessment.</li><li>No proof of exploitability or replacement for a full penetration test.</li></ul></div>
+      </div>
+      <p class="wa-note">Only run SWA against systems you own or have explicit permission to assess. A PASS means only that one implemented check passed. Findings describe observed configuration and must be interpreted in application context.</p>
+    </div></section>
+    <section class="section wrap wa-section">
+      <p class="eyebrow">04 / REPORTS &amp; DOCUMENTATION</p><h2>Understand every <span class="green">result.</span></h2>
+      <p>Each run writes a timestamp-matched HTML and JSON report. The HTML report is intended for people to review and share; JSON preserves structured check IDs, status, severity, descriptions, recommendations, evidence, and summary fields for downstream workflows. Reports remain local and are not uploaded by SWA.</p>
+      <div class="wa-links">
+        <a class="btn btn-primary" href="https://github.com/01xRezasec/web-assessment/blob/main/docs/USER-GUIDE.md" target="_blank" rel="noopener noreferrer">Complete User Guide <span>↗</span></a>
+        <a class="btn btn-ghost" href="https://github.com/01xRezasec/web-assessment/blob/main/docs/SAFETY.md" target="_blank" rel="noopener noreferrer">Safety &amp; Scope <span>↗</span></a>
+        <a class="btn btn-ghost" href="https://github.com/01xRezasec/web-assessment/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture <span>↗</span></a>
+        <a class="btn btn-ghost" href="https://github.com/01xRezasec/web-assessment/blob/main/docs/RELEASE-NOTES-v1.1.0.md" target="_blank" rel="noopener noreferrer">Release Notes <span>↗</span></a>
+      </div>
+      <p class="wa-note">Severity and overall risk are deterministic summaries of the implemented checks. They are not CVSS, an exploitability score, or a formal business-risk assessment.</p>
+    </section>
+    <section class="wrap cta-section"><div class="cta-panel"><p class="eyebrow">05 / SCARYNET ENGINEERING</p><h2>Observe carefully.<br><span class="green">Report clearly.</span></h2><p>ScaryNet Web Assessment is maintained by Reza Mahmoudi.</p><a class="btn btn-primary" href="https://github.com/01xRezasec/web-assessment" target="_blank" rel="noopener noreferrer">Explore the repository <span>↗</span></a><span class="cta-watermark">[ WEB ASSESSMENT ]</span></div></section>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner"><a class="brand" href="index.html"><span class="brand-mark">[</span>SCARY<span class="green">NET</span><span class="brand-mark">]</span></a><span>THINK. BUILD. SECURE.</span><span>© <span data-year>2027</span> SCARYNET</span></div></footer>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
